@@ -1,0 +1,236 @@
+# Inside Juicer, step by step {#sec-juicer-steps}
+
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Say what each Juicer (dietJuicer) step does to your reads, and why.
+- Read the intermediate files: `_norm.txt`, `merged_nodups`, `inter_30.txt`.
+- Know which step to look at when a number in the QC report looks wrong.
+
+**Approximate time:** 45 min
+:::
+
+The [dietJuicer chapter](dietjuicer.qmd) lists the rules. This chapter opens
+each one up: what goes in, what the script actually does, what comes out, and
+what can go wrong. Everything here was checked against dietJuicer's
+`workflows/` and the Aiden lab scripts in its `scripts/` folder.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["Step 1: split"] --> B["Step 2: count ligations"] --> C["Step 3: align (bwa -SP5M)"] --> D["Step 4: classify (chimera)"]
+  D --> E["Step 5: fragment"] --> F["Step 6: sort + merge"] --> G["Step 7: dedup"] --> H["Step 8: stats (inter)"] --> I["Step 9: .hic (pre)"] --> J["Step 10: normalise (addNorm)"]
+```
+
+## Step 1: split the FASTQs {#split}
+
+**Rule:** `splitR1`, `splitR2` (workflow `splitFASTQ`).
+
+```bash
+gunzip -c R1.fastq.gz | split -a 3 -l 200000000 -d --additional-suffix=_R1.fastq --filter='pigz > $FILE.gz'
+```
+
+Each library's R1 and R2 are cut into chunks of `splitsize` **lines** (200,000,000
+lines = 50 million reads, because a FASTQ record is 4 lines). R1 and R2 are split
+the same way, so chunk `x000` of R1 still pairs with chunk `x000` of R2.
+
+**Why:** every later step until sorting runs once per chunk, as its own cluster job.
+A failure reruns one chunk, not the whole library.
+
+**Look out for:** if splitting is interrupted, the chunk lists for R1 and R2 can
+disagree. Start again in a fresh folder.
+
+## Step 2: count ligation junctions {#count-ligations}
+
+**Rule:** `countLigations` (`scripts/countLigations.sh`).
+
+In in situ Hi-C, the ends of two DNA pieces are filled in and ligated, which
+creates a **ligation junction** sequence (MboI/DpnII: `GATCGATC`). The script
+`grep`s each chunk's R1 and R2 for that motif and counts the read pairs where
+**either** read contains it, plus the total number of reads.
+
+**Why:** it is a quick, alignment-free check that ligation worked. It becomes
+**"Ligation Motif Present"** in `inter.txt`.
+
+**Look out for:** a value near 0 % almost always means the `ligation` setting
+doesn't match the enzyme. With `site: none` (Micro-C) there is no motif to
+count.
+
+## Step 3: align each read on its own {#align}
+
+**Rule:** `align` · `bwa mem -SP5M -t 8 <index> R1 R2 > chunk.sam`
+
+| Flag | Meaning | Why Hi-C needs it |
+|---|---|---|
+| `-S` | Skip mate rescue | The two ends of a Hi-C pair can be anywhere in the genome; don't "rescue" one near the other |
+| `-P` | Skip pairing | Don't force the mates into a normal pair |
+| `-5` | For split reads, make the **5'-most** piece the primary alignment | The 5' end is the part next to the cut site |
+| `-M` | Mark shorter split pieces as secondary | Juicer's awk script expects this |
+
+A read that crosses a ligation junction is **chimeric**: its first part maps to
+one locus and its second part to another. BWA reports such a read as several
+alignments.
+
+## Step 4: classify every read pair {#chimera}
+
+**Rule:** `chimera` (`scripts/chimeric_blacklist.awk`). This is the heart of
+Juicer.
+
+The script reads the SAM one read name at a time, collects all of that pair's
+alignments, and decides:
+
+| Alignments for the pair | Decision |
+|---|---|
+| Either read unmapped | **Unmapped** |
+| 2 (one per read) | **Normal paired**: a regular contact |
+| 3 or 4, and the extra pieces lie within 1 kb of another end | **Chimeric paired**: the read crossed the junction; keep the two ends that represent the two loci |
+| 3 or 4, with all pieces far apart | **Collision**: more than two loci, ambiguous. MAPQ ≥ 10 for all pieces → `collisions`, otherwise `collisions_low_mapq` |
+| A kept pair with MAPQ 0 on either end | **MAPQ 0** (dropped unless `mapq0_reads_included: 1`) |
+
+For each kept pair it records the position of each read's **5' end** (it undoes
+soft clipping and, for reverse-strand reads, moves to the other end of the
+alignment), because the 5' end is closest to the ligation site. It writes:
+
+```
+_norm.txt (one line per contact, chr1 <= chr2):
+str1 chr1 pos1 str2 chr2 pos2 mapq1 cigar1 seq1 mapq2 cigar2 seq2 name1 name2
+```
+
+plus a tally in `_norm.txt.res.txt` (total, unmapped, normal, chimeric,
+collisions, low-MAPQ collisions, MAPQ 0) that becomes the top of `inter.txt`.
+
+## Step 5: assign restriction fragments {#fragment}
+
+**Rule:** `fragment` (`scripts/fragment.pl`, with the `site_file`).
+
+For each end, find which **restriction fragment** (numbered from the start of
+the chromosome) its position falls in, and insert that number after the
+position. With `site: none` (Micro-C, some Arima data) a dummy fragment number
+is written instead.
+
+**Why:** fragment numbers enable the fragment-level resolutions in `.hic` files
+and the "intra-fragment" QC numbers.
+
+**Look out for:** a `site_file` from a different build or chromosome naming makes
+every fragment wrong without any error.
+
+## Step 6: sort, then merge the chunks {#sort}
+
+**Rules:** `sort` (per chunk) and `mergedSort` (`sort -m`, all chunks).
+
+```bash
+sort -k2,2d -k6,6d -k4,4n -k8,8n -k1,1n -k5,5n -k3,3n
+#    chr1   chr2   frag1  frag2  str1   str2   pos1
+```
+
+Sorting puts identical contacts next to each other, which is what makes
+deduplication possible in one pass. Merging already-sorted chunks (`-m`) is much
+faster than sorting everything again.
+
+## Step 7: remove duplicates {#dedup}
+
+**Rule:** `dedup` (`scripts/dups.awk`).
+
+Two contacts are **PCR duplicates** if they have the same chromosomes and strands
+and **both** ends are within **4 bp** (the "wobble") of each other. A duplicate is
+called **optical** if, in addition, the two reads came from the same flow-cell
+tile within 50 pixels (read from the read names).
+
+| Output | Contains |
+|---|---|
+| `merged_nodups.txt` | Every unique contact: **the main output**, gzipped at the end |
+| `dups.txt` | PCR duplicates |
+| `opt_dups.txt` | Optical duplicates |
+
+## Step 8: statistics {#inter}
+
+**Rules:** `inter` (MAPQ ≥ 1) and `inter30` (MAPQ ≥ 30). Three pieces are
+written into `inter.txt` / `inter_30.txt`:
+
+1. **`stats_sub.awk`** adds up the chunk tallies: Sequenced Read Pairs, Normal
+   Paired, Chimeric Paired, Collisions, Low MAPQ Collisions, Unmapped, MAPQ 0,
+   Ligation Motif Present, and **Alignable** (normal + chimeric).
+2. **`juicer_tools LibraryComplexity`** uses the unique, duplicate and optical
+   duplicate counts to report the duplicate rate and estimate how many unique
+   molecules the library holds.
+3. **`statistics.pl`** reads `merged_nodups` and splits the contacts into
+   intra-fragment, inter-chromosomal and intra-chromosomal, short range
+   (< 20 kb) and long range (> 20 kb), and writes the histograms (`_hists.m`)
+   that Juicebox shows.
+
+How to judge these numbers is in [Hi-C QC](qc.qmd).
+
+## Step 9: build the `.hic` file {#pre}
+
+**Rules:** `hic` and `hic30`.
+
+```bash
+java -jar juicer_tools.jar pre -n -s inter_30.txt -g inter_30_hists.m -q 30 merged_nodups.txt inter_30.hic chrom.sizes
+```
+
+`pre` bins the contacts at every standard resolution (2.5 Mb down to 5 kb, plus
+fragment resolutions) and stores them in one indexed file. `-q 30` keeps only
+contacts where both ends have MAPQ ≥ 30; `-s` and `-g` embed the statistics so
+Juicebox can show them; `-n` skips normalisation, which the next step adds.
+This step needs a lot of memory (`javaMem`).
+
+## Step 10: add normalisations {#addnorm}
+
+**Rules:** `norm` and `norm30` (`juicer_tools addNorm`).
+
+Computes the balancing vectors (Juicer's default set, such as VC, VC_SQRT and
+SCALE/KR, depending on the juicer_tools version) at each resolution and writes
+them into the `.hic`. Without them, Juicebox and loop callers can only use raw
+counts. See [Matrices](matrices.qmd) for what balancing does.
+
+Finally, `compress` gzips `merged_nodups`.
+
+## After every library: the mega map {#mega}
+
+`dietJuicerMerge.sh` (workflow `buildHIC`) takes the `merged_nodups` files of
+several libraries (grouped by its own `groupBy`), combines them, adds up their
+statistics, and repeats Steps 8–10 to make one deeper "mega" `.hic`. Merge only
+libraries that each passed QC on their own.
+
+::: {.callout-warning}
+## What to look out for
+
+- **Ligation Motif Present near 0 %**: wrong `ligation` setting (or a Micro-C library).
+- **High Collisions**: very short fragments or over-digestion; many reads span
+  more than one junction.
+- **High Unmapped**: wrong genome or index, or adapter-heavy reads.
+- **Duplicates over ~30–40 %** in `LibraryComplexity`: the library is nearly
+  exhausted, so deeper sequencing adds little.
+- **Mostly intra-fragment or short-range contacts**: poor ligation; the map will
+  look like a thick diagonal.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does Juicer align with `-SP` instead of as normal paired-end reads?
+2. A read pair has three alignments, two of them within 1 kb of each other. What
+   does Juicer call it, and what does it keep?
+3. Why must contacts be sorted before deduplication?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The two ends of a Hi-C pair come from loci that can be far apart or on
+   different chromosomes. Normal pairing and mate rescue would assume they are
+   close together.
+2. Chimeric paired. It keeps the two ends that stand for the two different loci,
+   at their 5' positions.
+3. `dups.awk` only compares each contact with the one before it, so identical
+   contacts must sit next to each other.
+:::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Split → align each read alone → classify pairs → fragments → sort → dedup → stats → `.hic` → normalise.
+- The chimera step decides what counts as a contact; its tally is the top of `inter.txt`.
+- `merged_nodups` is the full contact list; `.hic` is the binned, indexed form.
+- Use `inter_30` (MAPQ ≥ 30) for analysis.
+:::
