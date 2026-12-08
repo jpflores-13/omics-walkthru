@@ -1,0 +1,161 @@
+---
+title: "ChIP-seq, CUT&RUN and CUT&Tag"
+subtitle: "omics-walkthru · Module 2"
+author: "JP Flores"
+---
+
+## The map {#map}
+
+![](../img/chip_subway.svg){width=100%}
+
+## Three ways to find a protein on DNA {#assays}
+
+| | ChIP-seq | CUT&RUN | CUT&Tag |
+|---|---|---|---|
+| Cut by | Sonication | Tethered **MNase** | Tethered **Tn5** |
+| Cells | 10⁵–10⁷ | 10³–10⁵ | 10²–10⁵ |
+| Reads | 20–40 M | 3–8 M | 2–5 M |
+| Background | High | Low | Very low |
+| Control | **Input** | IgG / none | IgG / none |
+
+## Narrow vs broad {#signal-shapes}
+
+| Target | Shape | Caller mode |
+|---|---|---|
+| TF (CTCF) | sharp, ~300 bp | MACS narrow, SEACR stringent |
+| H3K4me3, H3K27ac | 1–5 kb | narrow or broad |
+| H3K27me3, H3K36me3 | 10–100+ kb domains | MACS `--broad`, SEACR relaxed |
+
+**Spike-in** when a change could be **global** (inhibitors, degrons).
+
+## The files {#formats}
+
+| File | Holds |
+|---|---|
+| `narrowPeak` | BED6 + signalValue (FE), −log10 p, −log10 q, **summit offset** |
+| `broadPeak` | narrowPeak without the summit |
+| `_summits.bed` | 1-bp summits: for motifs |
+| SEACR `.bed` | total signal, max signal, max region |
+| blacklist | Regions to always remove |
+| `peakCounts.tsv` | Merged peaks × samples (bagPipes) |
+
+Summit = `start + column 10` · BED is 0-based
+
+## Align and filter {#alignment}
+
+```bash
+bowtie2 -p 8 --very-sensitive -X 1000 -x $BT2 -1 R1.fq.gz -2 R2.fq.gz | samtools view -u | samtools sort -o s.bam
+samtools view -b -f 2 -F 1804 -q 30 s.bam > s_filt.bam                    # proper pairs, MAPQ 30
+picard MarkDuplicates -I s_filt.bam -O s_nodups.bam -M dup.txt --REMOVE_DUPLICATES true
+bedtools intersect -v -abam s_nodups.bam -b $BLACKLIST > s_final.bam
+```
+
+- bagPipes: `bwa mem` + Picard; **no MAPQ, no blacklist**
+- CUT&Tag duplicates may be **real**: decide, and treat all samples alike
+
+## Did the IP work? {#qc}
+
+| Metric | ENCODE guide |
+|---|---|
+| NRF / PBC1 / PBC2 | > 0.9 / > 0.9 / > 10 ideal |
+| Fingerprint | ChIP rises late and steep; ≈ input = failed |
+| NSC / RSC (TFs) | > 1.05 / > 0.8 |
+| **FRiP** | TF > 1 %; good CTCF 10–40 % |
+
+FastQC can't tell you the antibody worked.
+
+## MACS, option by option {#peak-calling}
+
+```bash
+macs3 callpeak -t ChIP.bam -c input.bam -f BAMPE -g hs -q 0.01 --keep-dup all -n CTCF --outdir peaks
+```
+
+- `-c` **control** · `-f BAMPE` real fragments · `-g` genome size · `-q` FDR
+- `--broad` for broad marks · `-B --SPMR` tracks
+- Local λ = **max** of genome, 1 kb, 5 kb, 10 kb background
+
+## What bagPipes runs {#bagpipes-peaks}
+
+```bash
+macs2 callpeak -t s_nodups_sorted.bam -f BAM -q 0.01 -g hs --nomodel --shift 0 --extsize 200 \
+  --keep-dup all -B --SPMR
+```
+
+- **No input** → extra peaks in open/amplified regions
+- `-f BAM` on paired data → read 1 extended to 200 bp
+- `-g hs` hard-coded; merged runs call peaks on **merged** replicates
+
+## CUT&RUN / CUT&Tag {#cuttag}
+
+```bash
+bowtie2 --end-to-end --very-sensitive --no-mixed --no-discordant -I 10 -X 700 ...   # Henikoff settings
+bedtools genomecov -bg -scale $scale -i frags.bed -g $SIZES > s.bedgraph        # scale = C / spike-in reads
+bash SEACR_1.3.sh s.bedgraph IgG.bedgraph norm stringent s_seacr                  # or: 0.01 (top 1 %)
+```
+
+- *E. coli* carry-over = free spike-in
+- Watch for **open-chromatin bias** (K27me3 "peaks" at active promoters)
+- Histone marks: **nucleosome ladder** in fragment sizes
+
+## Replicates {#replicates}
+
+| Approach | How |
+|---|---|
+| Overlap | `bedtools intersect -u -f 0.5 -r` |
+| **IDR** | Loose peaks (`-p 0.01`), rank consistency; global IDR < 0.05 |
+| Merge + count | bagPipes `countMatrix`; DiffBind (summit ± 250 bp) |
+
+## Tracks and heatmaps {#tracks}
+
+```bash
+bamCoverage -b s.bam -o s.cpm.bw --normalizeUsing CPM --extendReads --binSize 10 --blackListFileName $BLACKLIST
+bamCompare -b1 chip.bam -b2 input.bam -o chip_over_input.bw --operation log2
+computeMatrix reference-point -R tss.bed -S *.bw -a 3000 -b 3000 -o m.gz && plotHeatmap -m m.gz -o h.png
+```
+
+bagPipes `signal` = **raw** counts · always group-autoscale in IGV
+
+## Annotation and motifs {#annotation}
+
+```r
+anno <- annotatePeak(peaks, tssRegion = c(-3000, 3000), TxDb = txdb, annoDb = "org.Hs.eg.db")
+```
+
+```bash
+findMotifsGenome.pl top_summits.bed hg38 homer_out -size given -p 4
+```
+
+- TF ChIP → its **own motif** should top the list
+- **Nearest gene ≠ target gene**
+
+## Differential binding {#differential}
+
+- **Not** "peaks only in B"
+- Consensus regions → counts → **DESeq2 / DiffBind** with replicates
+- Global change? **Spike-in** normalisation
+
+```r
+pc <- pc[, colnames(pc) != ""]   # bagPipes peakCounts.tsv has a trailing tab
+dds <- DESeqDataSetFromMatrix(counts, coldata, ~ condition)
+```
+
+## Running ChIPpipe {#chippipe}
+
+| Check | Why |
+|---|---|
+| `paired: 'True'` **in quotes** | launcher compares to the string `'True'` |
+| `fileNamesFrom`/`mergeBy` columns exist | shipped config lists `Genotype` |
+| `bwamem` set | references commented out in `main` |
+| `-g hs` | edit for mouse |
+
+## Red flags {#red-flags}
+
+- Fingerprint ≈ input · FRiP < 1 % (TF) · NSC ≈ 1
+- Input with many "peaks" · peaks in the blacklist
+- CUT&Tag K27me3 peaks at active promoters
+- Peak-count differences reported as biology
+- Wrong `-g`, missing control, mixed builds
+
+::: {.book-link}
+[Module chapters](../chip-seq/assays.html)
+:::

@@ -1,7 +1,7 @@
 # Slides {.unnumbered}
 
-The RNA-seq module comes with five slide decks, one per teaching session
-([Teaching guide](teaching-guide.qmd)). They open in a new tab. Press **F** for
+Every module has slides: five decks for RNA-seq (one per teaching session,
+see the [Teaching guide](teaching-guide.qmd)) and one deck for each of the other modules. They open in a new tab. Press **F** for
 full screen, **S** for speaker notes, **M** for the slide menu, **Esc** for an
 overview; add `?print-pdf` to the address, then print, to save a PDF.
 
@@ -11,6 +11,16 @@ overview; add `?print-pdf` to the address, then print, to save a PDF.
 [▶ 3. Tools, and cleaning reads](slides/03-clean-and-check.html){.btn .btn-primary target="_blank"}
 [▶ 4. Where did the reads come from?](slides/04-quantify-and-align.html){.btn .btn-primary target="_blank"}
 [▶ 5. The whole pipeline, and R](slides/05-pipeline-and-r.html){.btn .btn-primary target="_blank"}
+:::
+
+**Other modules**
+
+::: {.slides-deck-list}
+[▶ ChIP-seq, CUT&RUN, CUT&Tag](slides/06-chip-cuttag.html){.btn .btn-primary target="_blank"}
+[▶ ATAC-seq](slides/07-atac.html){.btn .btn-primary target="_blank"}
+[▶ Hi-C, Micro-C, HiChIP](slides/08-hic.html){.btn .btn-primary target="_blank"}
+[▶ Single-cell RNA-seq](slides/09-scrna.html){.btn .btn-primary target="_blank"}
+[▶ Single-cell ATAC-seq](slides/10-scatac.html){.btn .btn-primary target="_blank"}
 :::
 
 | Session deck | Chapters |

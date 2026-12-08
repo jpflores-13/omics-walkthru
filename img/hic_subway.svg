@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2263 687" width="2263" height="687">
+<rect width="2263" height="687" fill="#ffffff"/>
+<text x="48.0" y="56.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1f2328" text-anchor="start">Hi-C · Micro-C · HiChIP</text>
+<text x="48.0" y="84.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#59636e" text-anchor="start">omics-walkthru module  ·  Juicer route (dietJuicer) and pairtools route (MicroCPipe)</text>
+<path d="M1189.2,420.0 L1303.7,305.6 Q1319.2,290.0 1341.2,290.0 L2005.9,290.0" fill="none" stroke="#E69F00" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112.0,295.0 L502.2,295.0 Q524.2,295.0 539.8,310.6 L633.7,404.4 Q649.2,420.0 671.2,420.0 L1189.2,420.0" fill="none" stroke="#009E73" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112.0,285.0 L502.2,285.0 Q524.2,285.0 539.8,269.4 L633.7,175.6 Q649.2,160.0 671.2,160.0 L1349.2,160.0" fill="none" stroke="#0072B2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="259.0" y="272.0" width="26" height="36.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="272.0" y="331.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Split</text>
+<text x="272.0" y="348.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">split (dietJuicer)</text>
+<rect x="459.0" y="272.0" width="26" height="36.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="472.0" y="331.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Alignment</text>
+<text x="472.0" y="348.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">bwa mem -SP5M / -5SP</text>
+<circle cx="709.2" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="709.2" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Chimeras</text>
+<text x="709.2" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">chimeric_blacklist.awk</text>
+<circle cx="869.2" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="869.2" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Fragments</text>
+<text x="869.2" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">fragment.pl</text>
+<circle cx="1029.2" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1029.2" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Sort + dedup</text>
+<text x="1029.2" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">sort, dups.awk</text>
+<circle cx="1189.2" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1189.2" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Stats</text>
+<text x="1189.2" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">statistics.pl</text>
+<circle cx="1349.2" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1349.2" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">.hic</text>
+<text x="1349.2" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">juicer_tools pre, addNorm</text>
+<circle cx="709.2" cy="420.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="709.2" y="456.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Parse</text>
+<text x="709.2" y="473.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">pairtools parse</text>
+<circle cx="869.2" cy="420.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="869.2" y="456.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Dedup</text>
+<text x="869.2" y="473.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">pairtools sort, dedup</text>
+<circle cx="1029.2" cy="420.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1029.2" y="456.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Cooler</text>
+<text x="1029.2" y="473.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">cooler cload</text>
+<circle cx="1189.2" cy="420.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1189.2" y="456.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">.mcool</text>
+<text x="1189.2" y="473.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">cooler zoomify --balance</text>
+<circle cx="1379.2" cy="290.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2" stroke-dasharray="4 3"/>
+<text x="1379.2" y="256.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">P(s), compartments</text>
+<text x="1379.2" y="273.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">cooltools · optional</text>
+<circle cx="1539.2" cy="290.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2" stroke-dasharray="4 3"/>
+<text x="1539.2" y="256.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Insulation</text>
+<text x="1539.2" y="273.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">cooltools · optional</text>
+<circle cx="1720.8" cy="290.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2" stroke-dasharray="4 3"/>
+<text x="1720.8" y="256.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Loops</text>
+<text x="1720.8" y="273.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">HiCCUPS, SIP, Mustache · optional</text>
+<circle cx="1918.9" cy="290.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2" stroke-dasharray="4 3"/>
+<text x="1918.9" y="256.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Differential</text>
+<text x="1918.9" y="273.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">mariner, dcHiC · optional</text>
+<rect x="2001.9" y="259.0" width="34" height="62.0" rx="17.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="2048.9" y="286.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328" text-anchor="start">Biology</text>
+<text x="2048.9" y="305.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">compartments, TADs, loops</text>
+<path d="M47.0,261.0 H80.0 L93.0,274.0 V319.0 H47.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M80.0,261.0 V274.0 H93.0" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="42.0" y="288.0" width="56.0" height="18" rx="3" fill="#57606a"/>
+<text x="70.0" y="302.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">FASTQ</text>
+<text x="70.0" y="232.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Input</text>
+<text x="70.0" y="248.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">Paired-end</text>
+<path d="M1189.2,173.0 L1189.2,189.0" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M1166.2,193.0 H1199.2 L1212.2,206.0 V251.0 H1166.2 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M1199.2,193.0 V206.0 H1212.2" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="1161.2" y="220.0" width="56.0" height="18" rx="3" fill="#0072B2"/>
+<text x="1189.2" y="234.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">TXT</text>
+<text x="1223.2" y="218.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">inter_30.txt</text>
+<path d="M1358.9,151.3 L1422.2,94.3" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M1426.2,41.0 H1459.2 L1472.2,54.0 V99.0 H1426.2 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M1459.2,41.0 V54.0 H1472.2" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="1421.2" y="68.0" width="56.0" height="18" rx="3" fill="#0072B2"/>
+<text x="1449.2" y="82.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">HIC</text>
+<text x="1483.2" y="66.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">MAPQ 1</text>
+<text x="1483.2" y="82.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">and 30</text>
+<path d="M1197.9,429.7 L1262.2,501.8" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M1266.2,503.0 H1299.2 L1312.2,516.0 V561.0 H1266.2 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M1299.2,503.0 V516.0 H1312.2" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="1261.2" y="530.0" width="56.0" height="18" rx="3" fill="#009E73"/>
+<text x="1289.2" y="544.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">MCOOL</text>
+<text x="1323.2" y="528.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Balanced</text>
+<path d="M2042.1,316.3 L2065.9,343.4" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M2069.9,345.0 H2102.9 L2115.9,358.0 V403.0 H2069.9 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M2102.9,345.0 V358.0 H2115.9" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="2064.9" y="372.0" width="56.0" height="18" rx="3" fill="#E69F00"/>
+<text x="2092.9" y="386.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">BEDPE</text>
+<line x1="48" y1="587.0" x2="2214.6" y2="587.0" stroke="#d0d7de" stroke-width="1.5"/>
+<line x1="48" y1="623.0" x2="94" y2="623.0" stroke="#0072B2" stroke-width="7" stroke-linecap="round"/>
+<text x="106.0" y="628.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Juicer route (dietJuicer)</text>
+<line x1="321.5" y1="623.0" x2="367.5" y2="623.0" stroke="#009E73" stroke-width="7" stroke-linecap="round"/>
+<text x="379.5" y="628.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">pairtools route (MicroCPipe)</text>
+<line x1="617.26" y1="623.0" x2="663.26" y2="623.0" stroke="#E69F00" stroke-width="7" stroke-linecap="round"/>
+<text x="675.3" y="628.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Analysis</text>
+<circle cx="774.62" cy="623.0" r="9" fill="#ffffff" stroke="#1f2328" stroke-width="3"/>
+<text x="791.6" y="628.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Step</text>
+<circle cx="861.3" cy="623.0" r="9" fill="#ffffff" stroke="#1f2328" stroke-width="3" stroke-dasharray="4 3"/>
+<text x="878.3" y="628.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Optional step</text>
+<text x="48.0" y="657.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Both routes start from the same alignment logic; .hic and .mcool convert into each other (hic2cool, juicer_tools pre). Dashed = analyses taught in the module (cooltools, loop callers, differential tools).</text>
+</svg>

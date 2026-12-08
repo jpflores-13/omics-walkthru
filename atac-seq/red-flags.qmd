@@ -1,0 +1,43 @@
+# What to look out for: an ATAC checklist {#sec-atac-red-flags}
+
+## Before sequencing
+
+- [ ] > 90 % viable cells (or nuclei) ([Assay](assay.qmd))
+- [ ] Cell number matched to Tn5 amount; same for every sample
+- [ ] Omni-ATAC (or similar) protocol to keep chrM low
+- [ ] ≥ 2 biological replicates; conditions processed side by side
+- [ ] Paired-end sequencing
+
+## After alignment
+
+| Check | Good | Red flag | Where |
+|---|---|---|---|
+| Alignment rate | > 90 % | < 80 % (adapters not trimmed?) | [Alignment](alignment.qmd) |
+| chrM % | < 10 % (Omni) | > 50 % | [Alignment](alignment.qmd#the-filters) |
+| Duplication | < 20–30 % | > 50 % | [Alignment](alignment.qmd) |
+| Usable fragments | ≥ 25 M | < 10 M for differential work | [Assay](assay.qmd#experimental-design) |
+| Bowtie2 `-X` | 2000 | 500 (default) | [Alignment](alignment.qmd#aligning) |
+
+## Signal quality
+
+| Check | Good | Red flag | Where |
+|---|---|---|---|
+| Fragment sizes | NFR + nucleosome humps | No humps / no NFR | [QC](qc.qmd#fragment-size-distribution) |
+| TSS enrichment (hg38) | > 7 | < 5 | [QC](qc.qmd#tss-enrichment) |
+| FRiP | > 0.3 | < 0.1 | [QC](qc.qmd#frip) |
+| Replicates | Cluster together | One apart | [Differential](differential-motifs.qmd) |
+
+## Peaks and analysis
+
+- [ ] MACS `--shift -100 --extsize 200` (or BAMPE), not a positive shift ([Peaks](peaks.qmd))
+- [ ] chrM, blacklist removed; genome size `-g` correct
+- [ ] Consensus peaks fixed-width for differential analysis
+- [ ] Normalisation robust to FRiP differences (DESeq2 on peaks, not total reads)
+- [ ] Motif enrichment against an **open-chromatin background**
+- [ ] Tn5 shift applied once (footprinting)
+
+## bagPipes ATACpipe specifics
+
+- [ ] Reference set in the config; mitochondrial contig named `chrM`
+- [ ] Same `mergeBy` choice for runs you'll compare (it changes the peak `--shift`)
+- [ ] Remember: no MAPQ/blacklist filter, unmapped reads kept, positive shift

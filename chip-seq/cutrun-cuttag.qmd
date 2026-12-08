@@ -1,0 +1,160 @@
+# CUT&RUN and CUT&Tag: what's different {#sec-cuttag}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain why CUT&RUN/Tag data need different handling from ChIP-seq.
+- Normalise with a spike-in, make bedGraphs, and call peaks with SEACR.
+- Spot the CUT&Tag-specific artefacts: open-chromatin bias, *E. coli* reads, duplicates.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s4,s5,s6,s7 other;
+  class s3 here;
+```
+:::
+
+## Why handle it differently?
+
+| Property | Consequence for analysis |
+|---|---|
+| Very low background | Peaks stand out with few reads; MACS's Poisson model with a genome-wide λ is overly permissive. **SEACR** was designed for this |
+| Tiny IgG libraries | A conventional "control" has almost no reads, so it can't be used the way a ChIP input is |
+| Tn5 / MNase enzyme carries over *E. coli* DNA | Free **spike-in**: reads mapping to *E. coli* scale with cell number |
+| Tn5 prefers open chromatin | CUT&Tag for a closed-chromatin mark can show **false peaks at open promoters** |
+| Low-complexity libraries | High duplication can be real (see [duplicates](alignment.qmd#duplicates)) |
+| Fragment sizes tell you structure | Nucleosome ladder (histone marks); < 120 bp (TF footprints, CUT&RUN) |
+
+## The Henikoff lab workflow (CUT&Tag)
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["Bowtie2 to hg38<br/>--end-to-end --very-sensitive<br/>--no-mixed --no-discordant -I 10 -X 700"] --> B["Bowtie2 to E. coli<br/>(spike-in reads)"]
+  A --> C["filter MAPQ,<br/>(dedup if needed)"] --> D["fragments BED"]
+  B --> E["scale factor<br/>C / spike-in reads"]
+  D & E --> F["bedtools genomecov -bg -scale<br/>→ normalised bedGraph"]
+  F --> G["SEACR<br/>(IgG or top 1 %)"]
+  F --> H["bigWig, heatmaps"]
+```
+
+### 1. Spike-in reads
+
+```bash
+bowtie2 -p 8 --end-to-end --very-sensitive --no-overlap --no-dovetail --no-mixed --no-discordant \
+  --phred33 -I 10 -X 700 -x $ECOLI_INDEX -1 R1.fastq.gz -2 R2.fastq.gz -S spikein.sam 2> spikein.log
+spike=$(samtools view -c -f 66 -q 2 spikein.sam)       # read-1 of mapped pairs = fragments
+scale=$(echo "10000 / $spike" | bc -l)                  # 10,000 is an arbitrary constant: use the same for every sample
+```
+
+The *E. coli* reference is e.g. NCBI's K-12 MG1655 genome (`U00096.3`), indexed
+with `bowtie2-build`. More spike-in reads = fewer of your cells' fragments
+captured per unit of enzyme, so the **scale factor is inversely proportional**
+to spike-in reads.
+
+### 2. Fragments and normalised bedGraph
+
+```bash
+## name-sorted BAM -> BEDPE -> one line per fragment (chr, start, end)
+samtools sort -n -o sample_byname.bam sample_final.bam
+bedtools bamtobed -bedpe -i sample_byname.bam \
+  | awk '$1==$4 && $6-$2 < 1000 {print $1"\t"$2"\t"$6}' | sort -k1,1 -k2,2n > sample.fragments.bed
+bedtools genomecov -bg -scale $scale -i sample.fragments.bed -g $SIZES > sample.normalized.bedgraph
+```
+
+### 3. SEACR
+
+```bash
+## with IgG as control
+bash SEACR_1.3.sh sample.normalized.bedgraph IgG.normalized.bedgraph non stringent sample_seacr_ctrl
+## without control: keep the top 1 % of regions by signal
+bash SEACR_1.3.sh sample.normalized.bedgraph 0.01 non stringent sample_seacr_top0.01
+```
+
+| Argument | Meaning |
+|---|---|
+| 1. target bedGraph | Fragment pile-up of the sample |
+| 2. control bedGraph **or** a number | IgG bedGraph; or a fraction, e.g. `0.01` = keep the top 1 % of regions |
+| 3. `norm` / `non` | `norm`: SEACR scales the control to the target itself. `non`: use bedGraphs as given (already spike-in normalised) |
+| 4. `stringent` / `relaxed` | How the signal threshold is set from the curve of signal blocks: `stringent` uses the curve's peak (fewer, high-confidence peaks); `relaxed` uses its knee (more, broader peaks). Relaxed suits broad marks |
+| 5. prefix | Output name: `prefix.stringent.bed` / `prefix.relaxed.bed` ([format](formats.qmd#seacr-output-cutrun-cuttag)) |
+
+SEACR works on **contiguous blocks of signal** in the bedGraph, which is why it
+needs a fragment-based bedGraph, not a binned one.
+
+### Or MACS
+
+Many papers call CUT&RUN/Tag peaks with MACS too: `macs3 callpeak -t sample.bam -f BAMPE -g hs -q 0.01 --keep-dup all`
+(with or without `-c IgG.bam`). Expect more peaks than SEACR stringent. nf-core/cutandrun runs both.
+
+## CUT&RUN specifics
+
+- MNase digestion leaves **short fragments (< 120 bp)** at TF sites and
+  ~150 bp+ at nucleosomes. Splitting fragments by size (`awk '$3-$2 < 120'`)
+  sharpens TF peaks.
+- Very short fragments mean mates may overlap or run past each other: Bowtie2 `--dovetail`.
+- Spike-in: *E. coli* carry-over from pA-MNase, or added yeast/fly DNA, depending on protocol.
+
+## Try it
+
+```bash
+cd $WALK/work_chip
+## fragments for H3K4me3, H3K27me3, IgG (no spike-in genome in the practice set: plain CPM-like scaling)
+for S in K562_H3K4me3_CUTTag K562_H3K27me3_CUTTag K562_IgG_CUTTag; do
+  samtools sort -n -o ${S}_byname.bam ${S}_nodups.bam
+  bedtools bamtobed -bedpe -i ${S}_byname.bam 2>/dev/null \
+    | awk '$1==$4 && $6-$2 < 1000 {print $1"\t"$2"\t"$6}' | sort -k1,1 -k2,2n > ${S}.fragments.bed
+  n=$(wc -l < ${S}.fragments.bed); scale=$(echo "1000000 / $n" | bc -l)
+  bedtools genomecov -bg -scale $scale -i ${S}.fragments.bed -g $SIZES > ${S}.bedgraph
+done
+curl -sO https://raw.githubusercontent.com/FredHutch/SEACR/master/SEACR_1.3.sh
+curl -sO https://raw.githubusercontent.com/FredHutch/SEACR/master/SEACR_1.3.R
+bash SEACR_1.3.sh K562_H3K4me3_CUTTag.bedgraph 0.01 non stringent K4me3_top
+bash SEACR_1.3.sh K562_H3K27me3_CUTTag.bedgraph K562_IgG_CUTTag.bedgraph norm relaxed K27me3_igg
+wc -l *.stringent.bed *.relaxed.bed
+## fragment-length ladder
+awk '{print $3-$2}' K562_H3K27me3_CUTTag.fragments.bed | sort -n | uniq -c | awk '$2<700' > K27me3_fraglen.txt
+```
+
+(If you installed SEACR from conda, run `SEACR_1.3.sh` directly.) Plot
+`K27me3_fraglen.txt`: do you see the nucleosome ladder?
+
+::: {.callout-warning}
+## What to look out for
+
+| Symptom | Likely cause |
+|---|---|
+| H3K27me3 "peaks" at active promoters | Tn5 open-chromatin bias; compare with H3K4me3 / ATAC, raise stringency |
+| Spike-in reads vary 10× between samples | Very different cell numbers or enzyme amounts; normalise by spike-in |
+| IgG with sharp peaks at the same places as your target | Hyper-accessible artefact regions: exclude or flag them |
+| > 20 % of reads align to *E. coli* | Very low yield from your cells |
+| No nucleosome ladder for a histone mark | Over-digestion, poor permeabilisation |
+| SEACR stringent calls only a few hundred peaks | Shallow data: try `relaxed`, or MACS |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does SEACR need a fragment bedGraph rather than a 50-bp-binned one?
+2. Sample A has 2× the *E. coli* reads of sample B. Whose scale factor is larger?
+3. When would you choose `relaxed` over `stringent`?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. It finds contiguous blocks of non-zero signal; bins would merge and blur them.
+2. B's: scale = constant ÷ spike-in reads, so fewer spike-in reads give a larger factor.
+3. For broad marks (H3K27me3, H3K36me3), or when you prefer sensitivity over precision.
+:::
+:::

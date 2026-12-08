@@ -1,0 +1,213 @@
+# Genome folding with cooltools: P(s), compartments, TADs, pileups {#sec-cooltools}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Compute and read a contact-decay curve P(s).
+- Call A/B compartments with an eigenvector and summarise them with a saddle plot.
+- Find TAD boundaries with insulation scores.
+- Aggregate signal at CTCF sites and loops with pileups (APA).
+
+**Approximate time:** 90 min (hands-on)
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s5,s6,s7 other;
+  class s4 here;
+```
+:::
+
+[cooltools](https://cooltools.readthedocs.io) is the open2c library for analysing
+`.cool`/`.mcool` files. Every function exists in Python (`cooltools.expected_cis(...)`)
+and on the command line (`cooltools expected-cis ...`). This chapter uses Python in a
+notebook, on the HFF Micro-C practice data (chr2 and chr17,
+[setup](pipeline-map.qmd#practice)).
+
+## Setting up: open the file, define the "view"
+
+```python
+## conda activate hic; cd $WALK/practice_hic; jupyter lab
+import cooler, cooltools, bioframe, numpy as np, pandas as pd, matplotlib.pyplot as plt
+import cooltools.lib.plotting
+
+clr = cooler.Cooler("test.mcool::resolutions/100000")
+## a "view" = the regions to analyse. Chromosome ARMS, so the centromere doesn't mix p and q arms
+arms = bioframe.make_chromarms(bioframe.fetch_chromsizes("hg38"), bioframe.fetch_centromeres("hg38"))
+arms = arms[arms.chrom.isin(clr.chromnames)].reset_index(drop=True)
+arms
+```
+
+Most cooltools functions take `view_df`: a table of regions (`chrom`, `start`,
+`end`, `name`). Using **arms** is standard for compartments and expected curves.
+
+## P(s): the contact-decay curve {#ps-the-contact-decay-curve}
+
+How contact frequency falls with genomic separation *s*.
+
+```python
+clr10 = cooler.Cooler("test.mcool::resolutions/10000")
+cvd = cooltools.expected_cis(clr=clr10, view_df=arms, smooth=True, aggregate_smoothed=True, nproc=4)
+cvd["s_bp"] = cvd["dist"] * clr10.binsize
+cvd.head()           # region1, region2, dist, n_valid, count.sum, balanced.sum, balanced.avg, ...
+
+fig, ax = plt.subplots()
+for arm, d in cvd.groupby("region1"):
+    ax.loglog(d["s_bp"], d["balanced.avg.smoothed"], label=arm)
+ax.set_xlabel("separation s (bp)"); ax.set_ylabel("contact probability P(s)"); ax.legend()
+```
+
+| Feature of the curve | Meaning |
+|---|---|
+| Slope ≈ −1 between ~100 kb and a few Mb | Typical interphase folding |
+| A "shoulder" around 100–300 kb | Loop extrusion (cohesin). It disappears when cohesin is removed |
+| Different shapes between samples | Global folding changes (mitosis, cohesin/condensin loss), or a QC difference |
+
+The **derivative** of log P(s) (`np.gradient(np.log(P), np.log(s))`) shows the
+shoulder as a bump: a sensitive readout of loop extrusion.
+
+## A/B compartments
+
+At 50–250 kb, the O/E map has a plaid pattern: regions of **active** (A) chromatin
+contact each other, as do **inactive** (B) regions. The first eigenvector (E1) of
+the O/E correlation map separates them. Its sign is arbitrary, so it's **phased** with
+a track known to be higher in A (GC content or gene density).
+
+```python
+## GC content per 100 kb bin, from the genome FASTA (references_dna/hg38.fa, uncompressed)
+bins = clr.bins()[:]
+genome = bioframe.load_fasta("../references_dna/hg38.fa")
+gc = bioframe.frac_gc(bins[["chrom", "start", "end"]], genome)
+
+eigvals, eigvecs = cooltools.eigs_cis(clr, phasing_track=gc, view_df=arms, n_eigs=3)
+eigvecs[["chrom", "start", "end", "E1"]].head()
+## E1 > 0 = A (GC-rich, active); E1 < 0 = B
+```
+
+| Argument | Meaning |
+|---|---|
+| `phasing_track` | A bin table with a value column (GC); E1 is flipped so it correlates positively with it |
+| `view_df` | Regions to decompose separately (arms) |
+| `n_eigs` | Eigenvectors to return. Check E1 is really compartments: plot it under the map |
+
+### Saddle plot: how strong is compartmentalisation?
+
+Sort bins by E1 into ~40 groups (B → A), and average O/E contacts between groups.
+
+```python
+cvd100 = cooltools.expected_cis(clr=clr, view_df=arms)
+S, C = cooltools.saddle(clr, cvd100, eigvecs[["chrom", "start", "end", "E1"]], "cis",
+                        n_bins=38, qrange=(0.025, 0.975), view_df=arms)
+saddle = S / C
+plt.imshow(np.log2(saddle[1:-1, 1:-1]), cmap="coolwarm", vmin=-1, vmax=1); plt.colorbar(label="log2 O/E")
+```
+
+```
+          B ←──────→ A
+     B [ ██  ▒▒  ░░ ]      corners: B–B (top-left) and A–A (bottom-right) enriched,
+       [ ▒▒  ··  ▒▒ ]      A–B (off-corners) depleted
+     A [ ░░  ▒▒  ██ ]      compartment strength = (AA + BB) / (AB + BA)
+```
+
+## TAD boundaries: insulation
+
+Slide a diamond-shaped window along the diagonal and sum the contacts crossing
+each position. At a boundary, few contacts cross: **insulation dips**.
+
+```python
+clr10 = cooler.Cooler("test.mcool::resolutions/10000")
+windows = [3 * 10_000, 5 * 10_000, 10 * 10_000, 25 * 10_000]       # 30, 50, 100, 250 kb
+ins = cooltools.insulation(clr10, windows, view_df=arms, verbose=True)
+ins.columns            # log2_insulation_score_<w>, is_boundary_<w>, boundary_strength_<w>
+b = ins[ins["is_boundary_100000"]]
+print(len(b), "boundaries at the 100 kb window")
+```
+
+| Argument / column | Meaning |
+|---|---|
+| `window_bp` | Window sizes; larger windows find bigger domains, smoother tracks |
+| `log2_insulation_score_<w>` | Insulation (lower = stronger boundary) |
+| `boundary_strength_<w>` | Prominence of the dip |
+| `is_boundary_<w>` | Passed the strength threshold (`threshold="Li"`: automatic, Li's method; or a number) |
+
+Other TAD callers: **Arrowhead** (Juicer: `java -jar juicer_tools.jar arrowhead -r 10000 -k KR file.hic out/`),
+TopDom, HiCExplorer `hicFindTADs`, deDoc. Boundaries agree better between callers
+than full domain lists do.
+
+## Pileups (APA): average contact patterns at many sites
+
+Average many small sub-maps centred on a feature to see a pattern too faint at
+any single site.
+
+```python
+ctcf = bioframe.read_table("test_CTCF.bed.gz", schema="bed")
+ctcf = ctcf[ctcf.chrom.isin(clr10.chromnames)]
+## on-diagonal pileup: contacts around CTCF sites (insulation, stripes)
+stack = cooltools.pileup(clr10, ctcf.head(2000), view_df=arms, expected_df=cvd, flank=200_000)
+mtx = np.nanmean(stack, axis=2)        # average over sites
+plt.imshow(np.log2(mtx), cmap="coolwarm", vmin=-1, vmax=1); plt.colorbar(label="log2 O/E")
+```
+
+For **loops**, give a BEDPE-like table (`chrom1, start1, end1, chrom2, start2, end2`):
+an **off-diagonal** pileup. A dot in the centre = the loops are real on average.
+That's **APA** (aggregate peak analysis), the standard check for any loop list
+([Loops](loops.qmd#checking-a-loop-list)).
+
+## The command line
+
+```bash
+cooltools expected-cis -p 4 -o expected.10kb.tsv --view arms.tsv test.mcool::resolutions/10000
+cooltools eigs-cis --phasing-track gc.tsv --view arms.tsv -o eigs.100kb test.mcool::resolutions/100000
+cooltools insulation -o insulation.10kb.tsv --view arms.tsv test.mcool::resolutions/10000 30000 50000 100000
+cooltools pileup --view arms.tsv --expected expected.10kb.tsv --flank 200000 -o pileup.npz test.mcool::resolutions/10000 ctcf.bed
+cooltools dots -p 4 --view arms.tsv -o dots.10kb.tsv test.mcool::resolutions/10000 expected.10kb.tsv
+```
+
+## Try it
+
+Run each code block above, in order, in a notebook. Then:
+
+1. On the P(s) plot, where is the shoulder?
+2. Plot E1 for chr2 under the 100 kb map. Do A segments line up with the plaid pattern?
+3. How many insulation boundaries at the 100 kb window? Plot the insulation track
+   with the map for chr17:30–35 Mb.
+4. Does the CTCF pileup show insulation (a "+" shaped depletion)?
+
+::: {.callout-warning}
+## What to look out for
+
+- **Whole chromosomes instead of arms** as the view: the centromere mixes two arms and
+  distorts E1 and expected.
+- **Unphased E1**: the sign flips between chromosomes and samples; always phase.
+- **E1 capturing something else** (e.g. a translocation, the arms, a large deletion):
+  look at the map. Sometimes E2 is the compartment vector.
+- **Insulation on maps of different depths**: depth changes scores; downsample to
+  match before comparing.
+- **Pileups without expected**: the diagonal decay dominates; use `expected_df`.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why phase E1 with GC content?
+2. What does a strong saddle corner signal mean?
+3. Why does a loop pileup need hundreds of loops?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The eigenvector's sign is arbitrary; A compartments are GC- and gene-rich, so
+   flipping E1 to correlate with GC makes positive = A consistently.
+2. Strong compartmentalisation: like regions (A–A, B–B) contact each other much
+   more than A–B.
+3. Each loop is only a few faint pixels; averaging many reveals the consistent enrichment.
+:::
+:::

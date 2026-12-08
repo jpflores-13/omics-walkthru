@@ -1,0 +1,129 @@
+# Tracks, nucleosomes and footprints {#sec-atac-footprinting}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Make ATAC tracks from all fragments, nucleosome-free fragments, or cut sites.
+- Explain what a TF footprint is, and run TOBIAS to score TF binding from ATAC.
+- Know footprinting's limits (Tn5 bias, depth).
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["Peaks"] --> s3["Tracks + footprints"] --> s4["Differential + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s4 other;
+  class s3 here;
+```
+:::
+
+## Tracks
+
+```bash
+## all fragments, CPM
+bamCoverage -b sample_final.bam -o sample.cpm.bw --normalizeUsing CPM --binSize 10 --extendReads -p 4
+## nucleosome-free fragments only (< 100 bp): sharp open-chromatin signal
+alignmentSieve -b sample_final.bam -o sample_nfr.bam --maxFragmentLength 100 -p 4
+samtools sort -o sample_nfr.sorted.bam sample_nfr.bam && samtools index sample_nfr.sorted.bam
+bamCoverage -b sample_nfr.sorted.bam -o sample.nfr.bw --normalizeUsing CPM --binSize 10 --extendReads -p 4
+## mono-nucleosome fragments (180-247 bp): where nucleosomes sit
+alignmentSieve -b sample_final.bam -o sample_mono.bam --minFragmentLength 180 --maxFragmentLength 247 -p 4
+```
+
+Remember bagPipes' `signal` bigWigs are raw counts ([why it matters](../chip-seq/tracks.qmd)).
+
+A classic ATAC picture around active TSSs: NFR signal peaks right at the TSS;
+mono-nucleosome signal dips at the TSS and peaks at the well-positioned −1 and +1
+nucleosomes either side.
+
+## Footprints
+
+A TF bound to DNA **protects** its few base pairs from Tn5, while the DNA right
+next to it is extra accessible. At base resolution, averaged over many sites of
+one motif, that leaves a dip: a **footprint**.
+
+```
+cut-site density averaged over all CTCF motifs
+   ▁▂▃▅▇█▇▅▃▂▁▁▁▂▃▅▇█▇▅▃▂▁
+              ╰─┬─╯
+         protected motif (the footprint)
+```
+
+Footprinting needs: Tn5-shifted cut sites ([shift](alignment.qmd#tn5-shift)),
+correction for Tn5's own **sequence preference** (otherwise motifs that Tn5
+dislikes look like footprints), and depth (≥ 50–100 M reads for genome-wide
+footprints; aggregate footprints over many motif sites work with less).
+
+## TOBIAS
+
+```bash
+## merge replicates per condition first for depth (samtools merge)
+TOBIAS ATACorrect --bam cond.bam --genome hg38.fa --peaks consensus.bed --blacklist $BLACKLIST \
+  --outdir atacorrect --cores 8                       # Tn5 bias correction -> cond_corrected.bw
+TOBIAS FootprintScores --signal atacorrect/cond_corrected.bw --regions consensus.bed \
+  --output cond_footprints.bw --cores 8               # footprint score per base
+TOBIAS BINDetect --motifs JASPAR2024_CORE_vertebrates.meme --signals condA_footprints.bw condB_footprints.bw \
+  --genome hg38.fa --peaks consensus.bed --outdir bindetect --cond_names A B --cores 8
+```
+
+| Step | Does | Key options |
+|---|---|---|
+| `ATACorrect` | Learns Tn5 bias from the data and removes it | `--bam`, `--genome`, `--peaks`, `--blacklist` |
+| `FootprintScores` | Scores protection at each base | `--signal`, `--regions` |
+| `BINDetect` | For each motif: which sites look bound, and which TFs gain/lose binding between conditions | `--motifs` (MEME/JASPAR), `--signals`, `--cond_names` |
+| `PlotAggregate` | Average footprint plot for a motif | `--TFBS`, `--signals` |
+
+TOBIAS applies the Tn5 shift itself: give it the **unshifted** BAM.
+
+## Try it
+
+```bash
+cd $WALK/work_atac
+for S in GM12878_ATAC_rep1 GM12878_ATAC_rep2; do
+  bamCoverage -b ${S}_final.bam -o ${S}.cpm.bw --normalizeUsing CPM --binSize 10 --extendReads -p 4
+  alignmentSieve -b ${S}_final.bam -o ${S}_nfr.bam --maxFragmentLength 100 -p 4
+  samtools sort -o ${S}_nfr.sorted.bam ${S}_nfr.bam && samtools index ${S}_nfr.sorted.bam
+  bamCoverage -b ${S}_nfr.sorted.bam -o ${S}.nfr.bw --normalizeUsing CPM --binSize 10 --extendReads -p 4
+done
+computeMatrix reference-point -S GM12878_ATAC_rep1.cpm.bw GM12878_ATAC_rep1.nfr.bw -R $TSS \
+  -a 1000 -b 1000 --binSize 10 --skipZeros -p 4 -o atac_tss.gz
+plotProfile -m atac_tss.gz -o atac_tss.png --perGroup --samplesLabel all NFR
+```
+
+(Footprinting needs much deeper data than the practice set.)
+
+::: {.callout-warning}
+## What to look out for
+
+- **Footprints without bias correction**: Tn5 sequence bias alone produces
+  footprint-like shapes.
+- **Shifting twice** (alignmentSieve then TOBIAS): cut sites 9 bp off.
+- **Low depth**: per-site footprints are noise below tens of millions of reads;
+  report aggregate footprints only.
+- **TFs with short residence times** (e.g. many nuclear receptors) leave weak or no
+  footprints even when bound.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does nucleosome-free signal peak exactly at TSSs while mono-nucleosome signal dips there?
+2. Why must Tn5 bias be corrected before footprinting?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Active promoters have a nucleosome-depleted region at the TSS, flanked by
+   well-positioned −1 and +1 nucleosomes.
+2. Tn5 cuts some sequences more than others; motifs Tn5 dislikes would show
+   fewer cuts even without a bound TF.
+:::
+:::

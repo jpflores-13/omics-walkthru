@@ -1,0 +1,56 @@
+# What to look out for: a ChIP / CUT&Tag checklist {#sec-chip-red-flags}
+
+A one-page checklist to run through before trusting, sharing or publishing
+peak-based data. Each line links to where it's explained.
+
+## Before sequencing
+
+- [ ] Antibody validated for this assay (ChIP-grade / CUT&Tag-tested) ([Assays](assays.qmd))
+- [ ] ≥ 2 biological replicates per condition
+- [ ] Input (ChIP) or IgG (CUT&RUN/Tag) from the **same** cells and condition
+- [ ] Spike-in planned if a **global** change is possible
+- [ ] Conditions processed side by side; replicate batches balanced
+
+## After alignment
+
+| Check | Good | Red flag | Where |
+|---|---|---|---|
+| Alignment rate (human) | > 90 % | < 80 % | [Alignment](alignment.qmd) |
+| Duplication (ChIP) | < 20–30 % | > 50 % | [Alignment](alignment.qmd#duplicates) |
+| NRF / PBC1 | > 0.8 | < 0.5 | [QC](qc.qmd#library-complexity) |
+| Fragment length | ChIP ~200 bp; CUT&Tag ladder | Flat / no ladder | [Alignment](alignment.qmd#fragment-length) |
+| *E. coli* share (CUT&Tag) | < 5 % | > 20 % | [CUT&Tag](cutrun-cuttag.qmd) |
+
+## Enrichment
+
+| Check | Good | Red flag | Where |
+|---|---|---|---|
+| Fingerprint | ChIP clearly below input until late | ChIP ≈ input | [QC](qc.qmd#fingerprint-plot) |
+| NSC / RSC (TF ChIP) | > 1.05 / > 0.8 | ≈ 1 / < 0.5 | [QC](qc.qmd#strand-cross-correlation-nsc-rsc) |
+| FRiP | TF > 1 % (good > 5 %); marks > 10 % | Input FRiP similar to ChIP | [QC](qc.qmd#frip-fraction-of-reads-in-peaks) |
+| Own motif (TF) | Top known motif | Absent | [Motifs](annotation.qmd#motifs) |
+| Replicate correlation | Replicates cluster | One replicate apart | [QC](qc.qmd#replicates-agree) |
+
+## Peaks
+
+- [ ] Called **with** the input/IgG (or you know why not) ([Peak calling](peak-calling.qmd))
+- [ ] `-g` matches the species; `-f BAMPE` for paired-end
+- [ ] Blacklisted peaks removed ([Formats](formats.qmd#the-blacklist))
+- [ ] Peak count plausible for the target and depth
+- [ ] Reproducible between replicates (IDR or overlap) ([Replicates](replicates.qmd))
+- [ ] CUT&Tag: repressive-mark peaks aren't just open promoters ([CUT&Tag](cutrun-cuttag.qmd))
+
+## Comparisons
+
+- [ ] Differential binding tested on **counts with replicates**, not by
+      comparing peak lists ([Differential](differential.qmd))
+- [ ] Normalisation fits the biology (spike-in for global changes)
+- [ ] Tracks compared with **the same normalisation and y-axis** ([Tracks](tracks.qmd))
+- [ ] Genome build identical for BAMs, peaks, blacklist, annotation and motifs
+
+## bagPipes ChIPpipe specifics
+
+- [ ] `paired: 'True'` written in quotes ([Running ChIPpipe](running-chippipe.qmd))
+- [ ] `fileNamesFrom` / `mergeBy` columns exist in the samplesheet
+- [ ] `-g hs` edited for non-human data
+- [ ] Remember: no MAPQ filter, no blacklist, no input in its peak calls

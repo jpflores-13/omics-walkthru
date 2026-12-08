@@ -1,0 +1,38 @@
+# slitherFlow spec for the scRNA-seq module. Render: slitherflow render img/subway/scrna_subway.yaml -o img/scrna_subway.svg
+title: "Single-cell RNA-seq"
+subtitle: "omics-walkthru module  ·  Cell Ranger on the cluster, Seurat in R"
+input: {label: "Input", sublabel: "10x 3' library", file: "FASTQ"}
+trunk:
+  stations:
+    - {name: "Barcodes + UMIs", tool: "Cell Ranger"}
+    - {name: "Alignment", tool: "STAR (Cell Ranger)"}
+    - name: "Count + call cells"
+      tool: "cellranger count"
+      outputs: [{file: "MTX", label: "Feature-barcode matrix"}]
+  lines: [qc]
+lines:
+  qc:
+    name: "Quality control"
+    color: "#CC79A7"
+    row: -1
+    stations:
+      - {name: "Ambient RNA", tool: "SoupX / CellBender"}
+      - {name: "Cell QC", tool: "nUMI, nGene, % mito"}
+      - {name: "Doublets", tool: "scDblFinder"}
+  analysis:
+    name: "Seurat analysis"
+    color: "#0072B2"
+    row: 0
+    to: terminus
+    from: {line: qc, station: "Doublets"}
+    stations:
+      - {name: "Normalise", tool: "LogNormalize / SCTransform"}
+      - {name: "PCA", tool: "RunPCA"}
+      - {name: "Integration", tool: "Harmony / CCA", optional: true}
+      - {name: "Clusters + UMAP", tool: "FindClusters, RunUMAP"}
+      - {name: "Annotation", tool: "markers, SingleR"}
+      - {name: "Pseudobulk DE", tool: "DESeq2"}
+terminus: {name: "Results", sublabel: "cell types, DE genes", row: 0, file: "RDS"}
+footnote: >-
+  Dashed = only when needed (several samples or batches). Alternatives to Cell Ranger: STARsolo, alevin-fry, kallisto|bustools.
+style: {spacing: 160, branch_spacing: 140, row_height: 110}

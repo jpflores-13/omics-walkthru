@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2199 509" width="2199" height="509">
+<rect width="2199" height="509" fill="#ffffff"/>
+<text x="48.0" y="56.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1f2328" text-anchor="start">Single-cell ATAC-seq</text>
+<text x="48.0" y="84.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#59636e" text-anchor="start">omics-walkthru module  ·  Cell Ranger ATAC on the cluster, Signac in R</text>
+<path d="M927.4,160.0 L1021.8,254.4 Q1037.4,270.0 1059.4,270.0 L1889.6,270.0" fill="none" stroke="#0072B2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112.0,270.0 L593.6,270.0 Q615.6,270.0 631.1,254.4 L710.0,175.6 Q725.6,160.0 747.6,160.0 L927.4,160.0" fill="none" stroke="#CC79A7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="227.0" y="257.0" width="26" height="26.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="240.0" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Barcodes</text>
+<text x="240.0" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">Cell Ranger ATAC</text>
+<rect x="387.0" y="257.0" width="26" height="26.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="400.0" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Alignment</text>
+<text x="400.0" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">BWA-MEM based</text>
+<rect x="547.0" y="257.0" width="26" height="26.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="560.0" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Fragments</text>
+<text x="560.0" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">cellranger-atac count</text>
+<circle cx="785.6" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="785.6" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Cell QC</text>
+<text x="785.6" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">TSS, nucleosome, FRiP</text>
+<circle cx="927.4" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="927.4" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Doublets</text>
+<text x="927.4" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">scDblFinder / AMULET</text>
+<circle cx="1097.4" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1097.4" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">TF-IDF + LSI</text>
+<text x="1097.4" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">RunTFIDF, RunSVD</text>
+<circle cx="1237.4" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1237.4" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Clusters + UMAP</text>
+<text x="1237.4" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">LSI dims 2+</text>
+<circle cx="1382.6" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1382.6" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Peaks per cluster</text>
+<text x="1382.6" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">CallPeaks (MACS)</text>
+<circle cx="1522.6" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1522.6" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Gene activity</text>
+<text x="1522.6" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">GeneActivity</text>
+<circle cx="1662.6" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1662.6" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Label transfer</text>
+<text x="1662.6" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">from scRNA-seq</text>
+<circle cx="1802.6" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1802.6" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Motifs</text>
+<text x="1802.6" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">chromVAR, FindMotifs</text>
+<rect x="1885.6" y="239.0" width="34" height="62.0" rx="17.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1932.6" y="266.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328" text-anchor="start">Results</text>
+<text x="1932.6" y="285.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">cell types, accessible sites, TFs</text>
+<path d="M47.0,241.0 H80.0 L93.0,254.0 V299.0 H47.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M80.0,241.0 V254.0 H93.0" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="42.0" y="268.0" width="56.0" height="18" rx="3" fill="#57606a"/>
+<text x="70.0" y="282.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">FASTQ</text>
+<text x="70.0" y="212.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Input</text>
+<text x="70.0" y="228.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">10x ATAC</text>
+<path d="M549.7,260.5 L512.0,225.8" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M462.0,172.0 H495.0 L508.0,185.0 V230.0 H462.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M495.0,172.0 V185.0 H508.0" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="457.0" y="199.0" width="56.0" height="18" rx="3" fill="#CC79A7"/>
+<text x="485.0" y="213.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">TSV.GZ</text>
+<text x="451.0" y="205.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="end">fragments +</text>
+<text x="451.0" y="221.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="end">peak matrix</text>
+<path d="M1925.7,296.3 L1949.6,323.4" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M1953.6,325.0 H1986.6 L1999.6,338.0 V383.0 H1953.6 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M1986.6,325.0 V338.0 H1999.6" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="1948.6" y="352.0" width="56.0" height="18" rx="3" fill="#0072B2"/>
+<text x="1976.6" y="366.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">RDS</text>
+<line x1="48" y1="409.0" x2="2151.2" y2="409.0" stroke="#d0d7de" stroke-width="1.5"/>
+<line x1="48" y1="445.0" x2="94" y2="445.0" stroke="#CC79A7" stroke-width="7" stroke-linecap="round"/>
+<text x="106.0" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Quality control</text>
+<line x1="247.3" y1="445.0" x2="293.3" y2="445.0" stroke="#0072B2" stroke-width="7" stroke-linecap="round"/>
+<text x="305.3" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Signac analysis</text>
+<circle cx="456.6" cy="445.0" r="9" fill="#ffffff" stroke="#1f2328" stroke-width="3"/>
+<text x="473.6" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Step</text>
+<text x="48.0" y="479.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Multiome (RNA + ATAC in the same nuclei): cellranger-arc, then LinkPeaks to connect peaks to genes.</text>
+</svg>

@@ -1,0 +1,99 @@
+# The ATAC pipeline map, files and practice setup {#sec-atac-map}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Follow ATAC reads from FASTQ to peaks, tracks, counts and motifs.
+- Know what bagPipes ATACpipe does and doesn't do.
+- Set up the practice data.
+
+**Approximate time:** 25 min (plus downloads)
+:::
+
+## The pipeline at a glance
+
+![ATAC-seq subway map. Solid stops are what bagPipes ATACpipe runs; dashed stops are common extra steps covered in this module.](../img/atac_subway.svg){fig-alt="Subway map: FASTQ through trimming, alignment, duplicate removal and chrM removal into a filtered BAM; then lines for peaks (MACS, consensus, counts, differential accessibility), tracks (bigWig, footprinting), QC (fragment sizes, TSS enrichment, FRiP, MultiQC) and motifs (HOMER, chromVAR)."}
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  FQ[("FASTQ.gz")] -->|"Trim Galore<br/>(Nextera adapters)"| TQ[("trimmed")]
+  TQ -->|"BWA mem / Bowtie2 -X 2000"| B1[("sorted BAM")]
+  B1 -->|"MAPQ, proper pairs,<br/>dedup, drop chrM,<br/>blacklist, Tn5 shift"| B2[("filtered BAM")]
+  B2 -->|"MACS / Genrich"| PK[("peaks")]
+  B2 -->|"bamCoverage"| BW[("bigWig")]
+  PK -->|"merge + count"| CM[("peak × sample counts")]
+  CM -->|"DESeq2 / DiffBind"| DA[("differential<br/>accessibility")]
+  PK -->|"HOMER, chromVAR"| MO[("motifs")]
+  BW -->|"TOBIAS"| FP[("footprints")]
+```
+
+## bagPipes ATACpipe, rule by rule
+
+ATACpipe is ChIPpipe ([rule table](../chip-seq/pipeline-map.qmd#bagpipes-chippipe-rule-by-rule))
+with two changes in the `align` and `peaks` rules:
+
+| Rule | What differs from ChIPpipe |
+|---|---|
+| `align` | After duplicate removal, **drops chrM**: `samtools idxstats ... \| grep -v chrM \| xargs samtools view -b` → `_nodups_filtered_sorted.bam` |
+| `peaks` | `macs2 callpeak ... --nomodel --shift 100 --extsize 200` (**unmerged** workflow) or `--shift 0 --extsize 200` (**merged** workflow) |
+
+Everything else (Trim Galore, `bwa mem`, Picard `REMOVE_DUPLICATES=true`, bamCoverage,
+MultiQC, merged-peak count table) is the same. The [peaks chapter](peaks.qmd#what-bagpipes-runs)
+explains the `--shift` setting and why the two workflows disagree.
+
+**Not done by ATACpipe**: MAPQ/proper-pair filter, blacklist, Tn5 shift, ATAC QC
+(fragment sizes, TSS enrichment, FRiP), footprinting, motifs, differential analysis.
+
+::: {.callout-note collapse="true"}
+## Other ATAC pipelines
+
+| Pipeline | Notes |
+|---|---|
+| [ENCODE ATAC-seq pipeline](https://github.com/ENCODE-DCC/atac-seq-pipeline) | Bowtie2, MAPQ 30, chrM removal, Tn5 shift, MACS2, IDR, full QC (TSS enrichment, FRiP, fragment sizes) |
+| [nf-core/atacseq](https://nf-co.re/atacseq) | BWA, filtering, MACS2 broad/narrow, ataqv QC, consensus peaks, DESeq2 |
+| [PEPATAC](https://pepatac.databio.org/) | Fast, prealignment to chrM/repeats, many QC plots |
+:::
+
+## Files new to ATAC
+
+ATAC uses the same files as ChIP ([formats](../chip-seq/formats.qmd)): BAM,
+narrowPeak, bigWig, blacklist, count table. Three are worth adding:
+
+| File | What it holds | Made by |
+|---|---|---|
+| **Fragments BED** (`chr start end`) | One line per fragment, Tn5-shifted | `bedtools bamtobed -bedpe` + awk, or `alignmentSieve --BED` |
+| **Fragment-length table** | Count per length | `samtools view` + awk, `bamPEFragmentSize`, ATACseqQC |
+| **TSS BED** | One TSS per gene, for TSS-enrichment and heatmaps | From a GTF (`get_dna_references.sh` makes `tss.bed`; see [Practice setup](#practice)) |
+
+In single-cell ATAC, the fragments file grows a 4th column (cell barcode) and
+becomes *the* central file ([scATAC formats](../scatac-seq/formats.qmd)).
+
+## Practice setup {#practice}
+
+**Data**: GM12878 ATAC-seq, 50,000 cells, replicates 2 and 3 of Buenrostro et
+al. 2013 (the original ATAC paper; GEO GSE47753), first 2 M read pairs each,
+2 × 50 bp. Classic (pre-Omni) protocol, so expect plenty of chrM reads.
+
+| Name | Run |
+|---|---|
+| `GM12878_ATAC_rep1` | SRR891269 |
+| `GM12878_ATAC_rep2` | SRR891270 |
+
+```bash
+conda activate chip-atac                 # same environment as the ChIP module
+export WALK=~/omics-walkthru-practice; cd $WALK
+bash omics-walkthru/practice-data/get_module_data.sh atac practice_atac
+bash omics-walkthru/practice-data/get_dna_references.sh references_dna    # skip if done for ChIP
+
+cat > $WALK/env_atac.sh <<EOF
+export WALK=$WALK
+export ATAC=$WALK/practice_atac
+export BT2=$WALK/references_dna/bowtie2/GRCh38_noalt_as/GRCh38_noalt_as
+export SIZES=$WALK/references_dna/hg38.chrom.sizes
+export BLACKLIST=$WALK/references_dna/hg38-blacklist.v2.bed.gz
+export TSS=$WALK/references_dna/tss.bed
+EOF
+source $WALK/env_atac.sh
+mkdir -p $WALK/work_atac && cd $WALK/work_atac
+```

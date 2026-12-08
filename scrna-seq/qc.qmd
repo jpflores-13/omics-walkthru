@@ -1,0 +1,183 @@
+# Quality control: cells, empty droplets, ambient RNA, doublets {#sec-sc-qc}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Compute per-cell QC metrics (UMIs, genes, % mitochondrial) and choose thresholds.
+- Explain and correct ambient RNA (SoupX), and find doublets (scDblFinder).
+- Know how QC differs for nuclei.
+
+**Approximate time:** 60 min (hands-on)
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger"] --> s1["QC"] --> s2["Clustering"] --> s3["Integration"] --> s4["Annotation"] --> s5["Pseudobulk DE"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s2,s3,s4,s5 other;
+  class s1 here;
+```
+:::
+
+## What can go wrong in a droplet
+
+| Barcode contains | Looks like | Handle with |
+|---|---|---|
+| Nothing (ambient RNA only) | Very few UMIs, few genes | Cell calling (Cell Ranger / EmptyDrops); minimum UMI/gene thresholds |
+| A **dying / broken** cell | Few genes, **high % mitochondrial** (cytoplasmic RNA leaked out, mito transcripts remain) | % mito threshold |
+| **Two cells** (doublet) | Many UMIs/genes; markers of two cell types | scDblFinder, DoubletFinder; upper thresholds |
+| A good cell + ambient RNA | Low-level expression of other cell types' genes (e.g. haemoglobin in every cell) | SoupX, CellBender, DecontX |
+
+## Load the data and compute metrics
+
+```r
+library(Seurat); library(ggplot2); library(patchwork)
+counts <- Read10X("filtered_feature_bc_matrix/")
+seu <- CreateSeuratObject(counts, project = "pbmc1k", min.cells = 3, min.features = 200)
+seu[["percent.mt"]]   <- PercentageFeatureSet(seu, pattern = "^MT-")      # mouse: "^mt-"
+seu[["percent.ribo"]] <- PercentageFeatureSet(seu, pattern = "^RP[SL]")
+seu[["log10GenesPerUMI"]] <- log10(seu$nFeature_RNA) / log10(seu$nCount_RNA)
+head(seu@meta.data)
+VlnPlot(seu, c("nCount_RNA", "nFeature_RNA", "percent.mt"), ncol = 3, pt.size = 0.1)
+FeatureScatter(seu, "nCount_RNA", "nFeature_RNA") + FeatureScatter(seu, "nCount_RNA", "percent.mt")
+```
+
+| Argument / metric | Meaning |
+|---|---|
+| `min.cells = 3` | Keep genes detected in ≥ 3 cells |
+| `min.features = 200` | Keep barcodes with ≥ 200 genes |
+| `nCount_RNA` | UMIs per cell (library size) |
+| `nFeature_RNA` | Genes detected per cell |
+| `percent.mt` | % of UMIs from mitochondrial genes |
+| `log10GenesPerUMI` | "Complexity": low = few genes dominate (e.g. red blood cells, dying cells) |
+
+## Choosing thresholds
+
+There's no universal number: it depends on tissue, chemistry and depth. Look at
+the distributions, and prefer **data-driven** cut-offs such as median ± 3–5 MADs
+(median absolute deviations), applied **per sample**.
+
+```r
+mad_hi <- function(x, n = 5) median(x) + n * mad(x)
+mad_lo <- function(x, n = 3) median(x) - n * mad(x)
+keep <- with(seu@meta.data,
+  nFeature_RNA > max(200, exp(mad_lo(log(nFeature_RNA)))) &
+  nFeature_RNA < exp(mad_hi(log(nFeature_RNA))) &
+  percent.mt   < max(5, mad_hi(percent.mt, 3)))
+table(keep)
+seu <- subset(seu, cells = colnames(seu)[keep])
+```
+
+| Metric | Typical range (PBMC, cells) | Notes |
+|---|---|---|
+| Genes per cell | > 200–500; upper cut ~5,000–7,000 | Upper cut-off removes some doublets |
+| % mito | < 5–20 % | Tissue-dependent: heart/kidney/muscle cells are naturally high |
+| Complexity | > 0.8 | |
+
+::: {.callout-important}
+## Don't over-filter
+
+Some real cell types have few genes (neutrophils, platelets, resting T cells) or
+high mitochondrial content (cardiomyocytes, hepatocytes). Check which clusters
+your thresholds remove before applying them.
+:::
+
+## Ambient RNA: SoupX
+
+Ambient RNA from lysed cells gets into every droplet. SoupX estimates the "soup"
+profile from empty droplets (raw matrix) and subtracts it.
+
+```r
+library(SoupX)
+raw  <- Read10X("raw_feature_bc_matrix/")
+filt <- Read10X("filtered_feature_bc_matrix/")
+sc <- SoupChannel(tod = raw, toc = filt)
+## SoupX needs rough clusters: a quick Seurat clustering of the filtered cells
+tmp <- CreateSeuratObject(filt) |> NormalizeData() |> FindVariableFeatures() |> ScaleData() |>
+       RunPCA() |> FindNeighbors(dims = 1:20) |> FindClusters(resolution = 0.5)
+sc <- setClusters(sc, setNames(as.character(tmp$seurat_clusters), colnames(tmp)))
+sc <- autoEstCont(sc)            # estimates the contamination fraction (rho)
+corrected <- adjustCounts(sc)    # corrected counts -> use instead of 'filt'
+```
+
+In practice, run SoupX **first**, then build the Seurat object from the corrected
+counts (`CreateSeuratObject(corrected, ...)`) and do the QC above on it.
+
+Typical contamination: 1–10 %; > 20 % means a poor sample. **CellBender**
+(`cellbender remove-background`, GPU recommended) is a model-based alternative that
+also improves cell calling.
+
+## Doublets: scDblFinder
+
+scDblFinder makes artificial doublets by combining real cells, then trains a
+classifier to recognise cells that look like them.
+
+```r
+library(scDblFinder); library(SingleCellExperiment)
+sce <- scDblFinder(GetAssayData(seu, assay = "RNA", layer = "counts"))   # expected rate set from cell number
+table(sce$scDblFinder.class)                                     # singlet / doublet
+seu$doublet <- sce$scDblFinder.class
+seu <- subset(seu, doublet == "singlet")
+```
+
+Run doublet detection **per sample** (doublets form within one lane), before merging.
+Expect ~0.8 % doublets per 1,000 cells recovered. DoubletFinder is a popular
+alternative. Doublets of the **same** cell type are nearly undetectable.
+
+## Nuclei (snRNA-seq) QC
+
+| Metric | Difference from cells |
+|---|---|
+| % mito | Should be ~0–1 %; higher = contamination with cytoplasm/cells. Some analyses filter at 1–5 % |
+| Genes per nucleus | Lower than cells |
+| Intronic reads | High (that's expected) |
+| Ambient RNA | Often **higher** (nuclei preps lyse cells): use SoupX/CellBender |
+| MALAT1 | Very high in nuclei; a low-MALAT1 barcode may be a cytoplasmic fragment |
+
+## Try it
+
+Run the code above on the practice data in this order: SoupX (on raw + filtered) →
+`CreateSeuratObject(corrected, ...)` → metrics and plots → thresholds → scDblFinder.
+
+1. How many cells remain after QC?
+2. What contamination fraction did SoupX estimate?
+3. How many doublets did scDblFinder flag?
+
+Save the object for the next chapter: `saveRDS(seu, "pbmc_qc.rds")`.
+
+::: {.callout-warning}
+## Red flags
+
+| You see | Likely cause |
+|---|---|
+| A cluster defined by high % mito / low genes | Dying cells: remove, or check it's not a real type |
+| Haemoglobin / tissue-specific genes in every cell | Ambient RNA |
+| A cluster expressing markers of two lineages | Doublets |
+| Many cells with stress genes (FOS, JUN, HSPA1A) | Dissociation artefact |
+| Very different QC distributions between samples | Batch/quality effects: QC per sample, check before integrating |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why do dying cells have a high mitochondrial fraction?
+2. Why run doublet detection per sample?
+3. Why is 10 % mito fine for some cells but a red flag for nuclei?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Their membranes leak, so cytoplasmic mRNA is lost while transcripts inside the
+   (intact) mitochondria remain.
+2. Doublets form within one droplet run; mixing samples would create impossible
+   artificial doublets and blur the model.
+3. Nuclei contain no mitochondria, so any mitochondrial RNA is contamination; whole
+   cells naturally contain mitochondrial transcripts.
+:::
+:::

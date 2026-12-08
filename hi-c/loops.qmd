@@ -1,0 +1,211 @@
+# Calling loops {#sec-hic-loops}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how loop callers find "dots" against their local background.
+- Run HiCCUPS, SIP, Mustache and cooltools dots, and know their key arguments.
+- Choose a caller for your data, and validate any loop list with APA and CTCF motifs.
+
+**Approximate time:** 60 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4,s6,s7 other;
+  class s5 here;
+```
+:::
+
+## What a loop looks like
+
+A loop is a pixel (pair of bins) with **more contacts than its neighbourhood**,
+away from the diagonal: a "dot". Most strong loops in mammals connect two **CTCF**
+sites with motifs pointing at each other (**convergent**).
+
+```
+            anchor B
+               │
+   ░░▒▒▓▓██    │
+   ░░▒▒▓▓      ▼
+   ░░▒▒   · · ●  ← dot = loop between anchors A and B
+   ░░      · · ·
+   diagonal
+```
+
+All callers compare the pixel with a **local expected**: what you'd expect given the
+distance decay and the surrounding pixels. HiCCUPS uses four neighbourhoods
+(donut, lower-left, horizontal, vertical); others use image filters or statistical models.
+
+## The callers
+
+| Caller | Input | Approach | Strengths | Watch out |
+|---|---|---|---|---|
+| **HiCCUPS** (Juicer) | `.hic` | Donut and other local-background filters, Poisson test per λ-bin, FDR, merged across resolutions | The reference method; strict, few false positives | Conservative at low depth; GPU version is fastest (CPU mode exists) |
+| **cooltools dots** | `.mcool` | HiCCUPS-like kernels in Python | Same logic as HiCCUPS, on cooler files | Needs a balanced map and expected |
+| **SIP** | `.hic` or `.mcool` | Image processing: contrast, filters, find local maxima, empirical FDR from random sites | Sensitive; finds more loops at modest depth | Sensitivity can include noise; tune `-sat`, `-max`/`-min` |
+| **Mustache** | `.hic`, `.mcool` | Scale-space blob detection | Good across resolutions; `diff_mustache` for differential | Sparse data: lower `-st` |
+| **chromosight** | `.cool` | Pattern matching with templates (loops, borders, hairpins) | Fast; detects several pattern types | Template-based |
+| **Peakachu** | `.hic`/`.cool` | Machine learning trained on ChIA-PET/HiChIP loops | Strong at low depth | Depends on training models |
+| **FitHiC2** | contact counts | Statistical significance vs distance (not dot-shaped) | Many mid-range contacts; HiChIP / Capture | Not specifically "dots" |
+
+::: {.callout-note}
+## A note on dcHiC
+
+**dcHiC** (Chakraborty et al. 2022) is a tool for **differential compartments**
+across many samples, not a loop caller. It's covered in [Differential](differential.qmd).
+:::
+
+## HiCCUPS
+
+```bash
+java -jar juicer_tools.jar hiccups --cpu --threads 8 -r 5000,10000,25000 -k KR \
+  -f 0.1,0.1,0.1 -p 4,2,1 -i 7,5,3 -t 0.02,1.5,1.75,2 -d 20000,20000,50000 \
+  --ignore-sparsity sample_inter_30.hic hiccups_out/
+```
+
+| Option | Meaning |
+|---|---|
+| `-r` | Resolutions (loops are merged across them) |
+| `-k` | Normalisation (`KR`, or `SCALE` with newer Juicer Tools) |
+| `-f` | FDR per resolution |
+| `-p` / `-i` | Peak width / window width (pixels) of the donut, per resolution |
+| `-t` | Four thresholds used when merging resolutions (FDR sum; enrichment ratios) |
+| `-d` | Distance for merging nearby pixels into one loop centroid, per resolution |
+| `--cpu`, `--threads` | Run on CPUs instead of a GPU. Available in recent Juicer Tools versions: check `java -jar juicer_tools.jar hiccups` for your version's options; older ones need a CUDA GPU |
+| `--ignore-sparsity` | Run even if the map looks too sparse (HiCCUPS otherwise refuses) |
+| `-c chr1,chr2` | Only these chromosomes |
+
+Outputs in `hiccups_out/`: `postprocessed_pixels_5000.bedpe` etc. per resolution,
+and **`merged_loops.bedpe`**: the final list. (The values above are HiCCUPS' published
+defaults for deep maps.)
+
+## SIP
+
+```bash
+java -jar SIP-1.6.5.jar hic sample_inter_30.hic hg38.chrom.sizes sip_out/ juicer_tools.jar \
+  -norm KR -res 5000 -mat 2000 -g 2 -min 2 -max 2 -sat 0.01 -nbZero 6 -fdr 0.01 -factor 4 -cpu 8
+## or from an .mcool (needs cooltools and cooler on the PATH)
+java -jar SIP-1.6.5.jar cool sample.mcool hg38.chrom.sizes sip_out/ $(which cooltools) $(which cooler) -res 5000
+```
+
+| Option | Meaning |
+|---|---|
+| `-res` | Resolution (bp) |
+| `-factor` | Also run at other resolutions: 1 = res only; 2 = res and 2×; 3 = res and 5×; 4 = res, 2×, 5× |
+| `-g` | Gaussian blur strength (image smoothing) |
+| `-min` / `-max` | Minimum filter (removes isolated high pixels) / maximum filter (enlarges strong regions) |
+| `-sat` | % of saturated pixels: image contrast |
+| `-nbZero` | Zero-valued pixels tolerated around a candidate |
+| `-fdr` | Empirical FDR from random sites |
+| `-norm` | `KR`, `VC`, `VC_SQRT`, `NONE` |
+
+## Mustache
+
+```bash
+mustache -f sample.mcool -r 5000 -pt 0.05 -st 0.88 -p 8 -o mustache_5kb.tsv
+mustache -f sample_inter_30.hic -r 5kb -ch chr1 chr2 -norm KR -pt 0.05 -o mustache_hic.tsv
+```
+
+| Option | Meaning |
+|---|---|
+| `-f` | `.hic`, `.mcool`/`.cool` (or raw contact text with `-b` biases) |
+| `-r` | Resolution (`5000` or `5kb`) |
+| `-pt` | q-value threshold (default 0.1) |
+| `-st` | Sparsity threshold (default 0.88; lower, e.g. 0.7, for sparse maps) |
+| `-norm` | Normalisation (`.mcool` uses the `weight` column by default; `.hic` uses KR) |
+| `-ch` | Chromosomes |
+
+## cooltools dots
+
+```python
+clr = cooler.Cooler("test.mcool::resolutions/10000")
+cvd = cooltools.expected_cis(clr, view_df=arms, nproc=4)
+dots = cooltools.dots(clr, expected=cvd, view_df=arms, max_loci_separation=2_000_000,
+                      clustering_radius=20_000, lambda_bin_fdr=0.1, nproc=4)
+len(dots)
+```
+
+## Which caller?
+
+| Your data | Reasonable choice |
+|---|---|
+| Deep Hi-C (> 1 B contacts), `.hic` | HiCCUPS (and compare with SIP/Mustache) |
+| Moderate depth (200–800 M) | SIP or Mustache; Peakachu |
+| Micro-C | Mustache, cooltools dots or SIP at 2–5 kb |
+| HiChIP / PLAC-seq | **FitHiChIP** or hichipper ([HiChIP](hichip.qmd)) |
+| Differential loops | Call on merged maps, then test counts ([Differential](differential.qmd)) |
+
+Callers disagree substantially at moderate depth; the shared, strong loops are reliable.
+Report caller, version, resolution, normalisation and thresholds.
+
+## Checking a loop list {#checking-a-loop-list}
+
+1. **APA / pileup**: average O/E around all loops. A strong central dot (and the
+   **APA score**, the centre pixel ÷ lower-left corner mean, > ~1.5–2) says the list
+   is enriched for real loops. `juicer_tools apa -r 10000 file.hic loops.bedpe apa_out/`,
+   or `cooltools.pileup` with paired features.
+2. **CTCF**: most strong loop anchors overlap CTCF peaks, with **convergent** motif
+   orientation (forward motif at the left anchor, reverse at the right).
+3. **Distance distribution**: mostly 50 kb – 2 Mb.
+4. **Look** at a dozen in Juicebox at the right resolution.
+
+## Try it
+
+```python
+## practice_hic, notebook continued from cooltools
+clr = cooler.Cooler("test.mcool::resolutions/10000")
+cvd = cooltools.expected_cis(clr, view_df=arms, nproc=4)
+dots = cooltools.dots(clr, expected=cvd, view_df=arms, max_loci_separation=2_000_000, nproc=4)
+print(len(dots), "loops on chr2 + chr17")
+loops = dots[["chrom1", "start1", "end1", "chrom2", "start2", "end2"]]
+stack = cooltools.pileup(clr, loops, view_df=arms, expected_df=cvd, flank=100_000)
+apa = np.nanmean(stack, axis=2)
+plt.imshow(np.log2(apa), cmap="coolwarm", vmin=-1.5, vmax=1.5); plt.colorbar()
+```
+
+```bash
+## and Mustache on the same map
+mustache -f test.mcool -r 10000 -pt 0.05 -p 4 -o mustache_10kb.tsv
+wc -l mustache_10kb.tsv
+```
+
+How many loops does each caller find? How many overlap (anchors within 20 kb)?
+
+::: {.callout-warning}
+## What to look out for
+
+- **Loops called at too fine a resolution** for the depth: mostly noise.
+- **A caller's defaults tuned for deep GM12878 maps** applied to sparse data:
+  thousands of false positives (sensitive callers) or almost none (HiCCUPS).
+- **Comparing loop counts between samples** of different depth: not biology.
+- **Loops on the diagonal** (< 3–5 bins apart): unreliable; most callers exclude them.
+- **Anchors in the blacklist / unmappable regions**: filter.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does HiCCUPS compare a pixel with a "donut" around it?
+2. Caller A finds 3,000 loops, caller B 12,000 on the same map. Which is right?
+3. What does a weak central dot in an APA plot tell you?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The donut estimates the local background at the same distance, excluding the
+   pixel's immediate neighbours (which may be part of the same loop).
+2. Neither automatically: check APA, CTCF convergence and examples. The shared
+   loops are the most reliable.
+3. Many calls in the list aren't real loops (or the map is too sparse at that
+   resolution).
+:::
+:::

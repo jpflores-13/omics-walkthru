@@ -1,0 +1,185 @@
+# Peak calling with MACS {#sec-chip-peaks}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how MACS decides that a region is a peak.
+- Choose MACS options for a TF, a broad mark, paired-end data and data with or
+  without a control, and explain every option in the bagPipes command.
+- Read MACS's outputs and log.
+
+**Approximate time:** 50 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s3,s4,s5,s6,s7 other;
+  class s2 here;
+```
+:::
+
+## How MACS works, briefly
+
+1. **Fragment size.** Single-end reads only show one end of each fragment. MACS
+   pairs up the + and − strand read clouds around strong sites to estimate the
+   fragment length *d* (the "model"), then extends each read to *d* bp. With
+   paired-end data and `-f BAMPE`, it uses the **real** fragments instead.
+2. **Pile-up.** Stack the fragments along the genome.
+3. **Local background (λ).** For each position, the expected count is the
+   **highest** of: the genome-wide average, and the control's density in a 1 kb, 5 kb
+   (`--slocal`) and 10 kb (`--llocal`) window. Using the maximum makes MACS
+   conservative where the input is high (amplified or open regions).
+4. **Test.** Assume counts follow a Poisson distribution with mean λ; compute a
+   p-value at each position, then a q-value (Benjamini–Hochberg FDR).
+5. **Call.** Join neighbouring positions below the cutoff into peaks; report each
+   peak's summit, fold enrichment, −log10 p and −log10 q.
+
+## The command, option by option
+
+```bash
+macs3 callpeak -t ChIP.bam -c input.bam -f BAMPE -g hs -n CTCF_rep1 \
+  -q 0.01 --keep-dup all --outdir peaks/ -B --SPMR --call-summits
+```
+
+| Option | Meaning | Typical choice |
+|---|---|---|
+| `-t` | Treatment (ChIP) BAM(s); several = pooled | |
+| `-c` | **Control** (input / IgG) BAM(s) | Always for ChIP-seq if you have one |
+| `-f` | Format: `BAM` (uses one read per pair), `BAMPE` (whole fragments), `BED`, `BEDPE` | `BAMPE` for paired-end |
+| `-g` | **Effective genome size**: `hs` (2.7e9), `mm` (1.87e9), `ce`, `dm`, or a number | Matches the species |
+| `-n` | Name prefix for outputs | |
+| `-q` / `-p` | Cutoff on q-value (default 0.05) or p-value | `-q 0.01` (strict), `-q 0.05`; IDR needs a loose `-p 0.01` |
+| `--nomodel` | Skip fragment-size modelling | With `--extsize`; always with `BAMPE` |
+| `--extsize` | Extend each read to this length (bp) | ~fragment length, e.g. 200 |
+| `--shift` | Move each read's 5' end before extending (bp; negative = upstream) | 0 for ChIP; −100 with `--extsize 200` for ATAC cut sites |
+| `--keep-dup` | Duplicates at one position to keep: `1` (default), `auto`, `all` | `all` if duplicates were already removed |
+| `--broad` | Also call broad regions (`.broadPeak`, `.gappedPeak`) | Broad histone marks |
+| `--broad-cutoff` | Cutoff for the broad regions (default 0.1) | |
+| `--call-summits` | Split peaks with several summits into sub-peaks | TFs |
+| `-B` | Write `_treat_pileup.bdg` and `_control_lambda.bdg` | For tracks |
+| `--SPMR` | Scale those bedGraphs to signal per million reads | With `-B` |
+| `--nolambda` | Use only the genome-wide background, no local λ | Rarely |
+
+::: {.callout-note}
+## MACS2 or MACS3?
+
+MACS3 is the current version (`macs3 callpeak`); MACS2 (`macs2 callpeak`, what
+bagPipes uses) has the same options for everything here. Results are nearly
+identical.
+:::
+
+## What bagPipes runs {#what-bagpipes-runs}
+
+```bash
+macs2 callpeak -t sample_nodups_sorted.bam -f BAM -q 0.01 -g hs --nomodel \
+  --shift 0 --extsize 200 --keep-dup all -B --SPMR --outdir output/peaks -n sample
+```
+
+Reading it with the table above:
+
+- **No `-c`**: peaks are called **against the genome-wide background**, not an
+  input. Strong TF peaks are fine; expect extra peaks in open, amplified or
+  repetitive regions. If you have inputs, call peaks yourself with `-c input.bam`.
+- **`-f BAM` on paired-end data**: uses read 1 only, extended to a fixed 200 bp.
+  `-f BAMPE` would use the true fragments.
+- `--nomodel --shift 0 --extsize 200`: every read becomes a 200 bp fragment
+  starting at its 5' end. Reasonable for sonicated ChIP.
+- `--keep-dup all`: duplicates were already removed by Picard.
+- `-q 0.01`: 1 % FDR.
+- `-g hs`: **human**. For mouse data this must be changed to `mm` in the Snakefile.
+- With `mergeBy` set, peaks are called on the **merged** replicates, not on each one.
+
+## Broad marks
+
+```bash
+macs3 callpeak -t K27me3.bam -c input.bam -f BAMPE -g hs --broad --broad-cutoff 0.1 -n K27me3 --outdir peaks/
+```
+
+MACS links nearby enriched regions into broad domains. For very broad, low marks
+(H3K27me3, H3K9me3) consider domain-oriented tools such as **SICER2**, **epic2**,
+or for CUT&Tag, **SEACR relaxed** ([CUT&RUN/Tag](cutrun-cuttag.qmd)).
+
+## Reading the log
+
+MACS writes progress to stderr. Lines worth finding:
+
+```
+# tag size is determined as 50 bps
+# total tags in treatment: 1843210
+# total tags in control: 1912455
+# predicted fragment length is 212 bps       (only with the model)
+# Call peaks for each chromosome...
+```
+
+If the model can't be built (`... fewer than 100 paired peaks`), MACS stops unless
+you pass `--nomodel --extsize`. That usually means very little enrichment.
+
+## How many peaks to expect
+
+| Target | Typical peak count (deep, good data) |
+|---|---|
+| CTCF | 40,000–80,000 |
+| A typical TF | 5,000–50,000 |
+| H3K4me3 | 15,000–30,000 (promoters) |
+| H3K27ac | 30,000–60,000 |
+
+Far fewer than expected: shallow or weak data. Far more: too loose a cutoff or a
+missing control. With the 2 M-read practice data you'll get a fraction of these.
+
+## Try it {#try-it}
+
+```bash
+cd $WALK/work_chip && mkdir -p peaks
+## with input, using fragments
+macs3 callpeak -t K562_CTCF_ChIP_rep1_nodups.bam -c K562_CTCF_input_rep1_nodups.bam \
+  -f BAMPE -g hs -q 0.01 --keep-dup all -n CTCF_rep1_input --outdir peaks 2> peaks/CTCF_rep1_input.log
+## the bagPipes way: no control, read 1 extended to 200 bp
+macs3 callpeak -t K562_CTCF_ChIP_rep1_nodups.bam -f BAM -g hs -q 0.01 --nomodel \
+  --shift 0 --extsize 200 --keep-dup all -n CTCF_rep1_nocontrol --outdir peaks 2> peaks/CTCF_rep1_nocontrol.log
+wc -l peaks/*narrowPeak
+bedtools intersect -u -a peaks/CTCF_rep1_nocontrol_peaks.narrowPeak -b peaks/CTCF_rep1_input_peaks.narrowPeak | wc -l
+```
+
+How many peaks does each call give, and how many of the no-control peaks also
+appear with the control? Now compute FRiP ([QC](qc.qmd#frip-fraction-of-reads-in-peaks))
+and open both peak files plus the BAMs in IGV.
+
+::: {.callout-warning}
+## What to look out for
+
+- **Wrong `-g`** (e.g. `hs` for mouse): wrong λ, so wrong p-values.
+- **Peaks in the blacklist** at the top of the list: filter them.
+- **Thousands of peaks in the input** when you call it as if it were a ChIP:
+  those regions will be false positives in a no-control run.
+- **Calling on merged replicates only** hides whether each replicate supports a
+  peak: also call per replicate and check overlap ([Replicates](replicates.qmd)).
+- **Comparing peak *counts* between conditions** as if they were biology: they
+  depend on depth and FRiP. Use differential binding instead.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does MACS take the **maximum** of several background estimates?
+2. You have paired-end ChIP-seq. Which `-f` and why?
+3. Why use `-p 0.01` rather than `-q 0.01` before IDR?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. To be conservative: where the input is locally high (amplification, open
+   chromatin), the ChIP must exceed *that*, not the genome average.
+2. `-f BAMPE`: it uses the real fragment from each pair instead of guessing a
+   length, so the peaks are better placed.
+3. IDR needs many peaks, including weak ones, to rank and compare replicates;
+   it sets the final threshold itself.
+:::
+:::

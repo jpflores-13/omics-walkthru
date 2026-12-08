@@ -8,11 +8,14 @@ GitHub Pages: <https://jpflores-13.github.io/omics-walkthru>.
 
 ## Modules
 
-| Module | Status | Pipeline it follows |
+| Module | Folder | Pipeline it follows |
 |---|---|---|
-| RNA-seq | written | [bagPipes](https://github.com/PhanstielLab/bagPipes) `RNApipe` |
-| ATAC-seq | planned | bagPipes `ATACpipe` |
-| ChIP-seq / CUT&Tag / CUT&RUN | planned | bagPipes `ChIPpipe` |
+| RNA-seq (+ TT-seq differences) | `rna-seq/` | [bagPipes](https://github.com/PhanstielLab/bagPipes) `RNApipe` |
+| ChIP-seq / CUT&RUN / CUT&Tag | `chip-seq/` | bagPipes `ChIPpipe` |
+| ATAC-seq | `atac-seq/` | bagPipes `ATACpipe` |
+| Hi-C / Micro-C / HiChIP | `hi-c/` | [dietJuicer](https://github.com/PhanstielLab/dietJuicer), MicroCPipe (pairtools/cooler), cooltools |
+| Single-cell RNA-seq | `scrna-seq/` | Cell Ranger + Seurat |
+| Single-cell ATAC-seq | `scatac-seq/` | Cell Ranger ATAC + Signac |
 
 ## Layout
 
@@ -20,7 +23,10 @@ GitHub Pages: <https://jpflores-13.github.io/omics-walkthru>.
 _quarto.yml          book configuration (chapters, theme)
 index.qmd            welcome page
 teaching-guide.qmd   session plan for instructors
-rna-seq/             RNA-seq module chapters
+rna-seq/             Foundations + RNA-seq module chapters
+chip-seq/ atac-seq/ hi-c/ scrna-seq/ scatac-seq/   the other modules
+slides/              reveal.js decks (one sub-project, built into _book/slides)
+img/subway/          slitherFlow specs for the subway maps (rendered to img/*_subway.svg)
 appendix/            glossary, cheat sheet, troubleshooting, references
 envs/                conda environments for the hands-on parts
 practice-data/       scripts that download the practice reads and build references
@@ -42,6 +48,10 @@ book builds into `_book/slides/` after rendering (`post-render` in
 conda env create -f envs/rnaseq-tools.yml && conda activate rnaseq-tools
 bash practice-data/get_practice_data.sh ~/omics-walkthru-practice/practice_data
 bash practice-data/get_references.sh ~/omics-walkthru-practice/references chr22   # or: full
+## other modules
+bash practice-data/get_module_data.sh chip|atac|hic <outdir>
+bash practice-data/get_dna_references.sh <outdir> [--bwa]
+bash practice-data/get_singlecell_data.sh scrna|scatac <outdir>
 ```
 
 Full instructions: the *Your practice setup* chapter.

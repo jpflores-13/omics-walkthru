@@ -1,0 +1,107 @@
+# Normalisation, LSI and clustering {#sec-signac-lsi}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain TF-IDF and LSI and why scATAC uses them instead of log-normalisation and PCA.
+- Run Signac's dimensionality reduction and clustering, and know each argument.
+- Spot the depth-correlated first LSI component.
+
+**Approximate time:** 40 min (hands-on)
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger ATAC"] --> s1["QC"] --> s2["LSI + clusters"] --> s3["Peaks + genes"] --> s4["Labels + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s3,s4 other;
+  class s2 here;
+```
+:::
+
+## TF-IDF and LSI, in words
+
+- **TF** (term frequency): normalise each cell by its total fragments (depth).
+- **IDF** (inverse document frequency): up-weight **rare** peaks (open in few cells),
+  which carry cell-type information; down-weight peaks open everywhere.
+- **SVD** on the TF-IDF matrix: the scATAC equivalent of PCA. Together: **latent
+  semantic indexing (LSI)**, borrowed from text analysis ("cells are documents,
+  peaks are words").
+
+```r
+atac <- readRDS("atac_qc.rds")
+atac <- RunTFIDF(atac)
+atac <- FindTopFeatures(atac, min.cutoff = "q0")      # use all peaks ("q75" = top 25 %)
+atac <- RunSVD(atac)                                    # LSI, 50 components by default
+DepthCor(atac)                                          # correlation of each component with depth
+```
+
+| Function | Arguments |
+|---|---|
+| `RunTFIDF` | `method` (1 = default log TF-IDF) |
+| `FindTopFeatures` | `min.cutoff`: `"q0"` all features, `"q75"` top 25 %, or a count |
+| `RunSVD` | `n` components (50) |
+
+## The first component is usually depth
+
+`DepthCor` typically shows **LSI_1 correlated ~0.9 with sequencing depth**: it
+captures how many fragments a cell has, not biology. So use components **2 onward**.
+
+```r
+atac <- RunUMAP(atac, reduction = "lsi", dims = 2:30)
+atac <- FindNeighbors(atac, reduction = "lsi", dims = 2:30)
+atac <- FindClusters(atac, algorithm = 3, resolution = 0.5)    # 3 = SLM
+DimPlot(atac, label = TRUE) + NoLegend()
+FeaturePlot(atac, c("nCount_peaks", "TSS.enrichment"))
+```
+
+| Argument | Meaning |
+|---|---|
+| `reduction = "lsi"` | Use LSI instead of PCA |
+| `dims = 2:30` | Skip LSI_1 (depth) |
+| `algorithm = 3` | SLM community detection (Signac's default recommendation) |
+
+## Several samples
+
+Merge Signac objects on a **common peak set** (`reduce()` the peaks of all samples,
+then `FeatureMatrix()` per sample from its fragments), run TF-IDF/SVD on the merged
+object, and integrate if needed: `IntegrateEmbeddings` (Signac/Seurat anchors on
+LSI) or **Harmony** on the `lsi` reduction (`RunHarmony(atac, group.by.vars = "sample", reduction.use = "lsi", dims.use = 2:30, project.dim = FALSE)`).
+
+## Try it
+
+Run the code above. How many clusters? Colour the UMAP by `nCount_peaks` and
+`TSS.enrichment`: is any cluster defined by quality rather than biology?
+
+`saveRDS(atac, "atac_clustered.rds")`
+
+::: {.callout-warning}
+## What to look out for
+
+- **Using LSI_1**: clusters by depth.
+- **Peaks from bulk/pooled calls only**: rare populations' peaks missing; recall per cluster
+  ([Peaks and genes](peaks-genes.qmd)).
+- **Merging samples with different peak sets** directly: features don't match; build a common set.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does IDF up-weight rare peaks?
+2. What would happen if you clustered on LSI dims 1:30?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Peaks open in only some cells distinguish cell types; peaks open in all cells
+   (e.g. housekeeping promoters) don't.
+2. Clusters would partly reflect sequencing depth (LSI_1), splitting cells by
+   fragment count.
+:::
+:::

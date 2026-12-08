@@ -1,0 +1,139 @@
+# scATAC quality control with Signac {#sec-scatac-qc}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Build a Signac object from the peak matrix, fragments and metadata.
+- Compute and interpret per-cell TSS enrichment, nucleosome signal, FRiP and blacklist ratio.
+- Choose thresholds and remove doublets.
+
+**Approximate time:** 50 min (hands-on)
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger ATAC"] --> s1["QC"] --> s2["LSI + clusters"] --> s3["Peaks + genes"] --> s4["Labels + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s2,s3,s4 other;
+  class s1 here;
+```
+:::
+
+## Build the object
+
+```r
+library(Signac); library(Seurat); library(EnsDb.Hsapiens.v86); library(ggplot2)
+P <- "10k_pbmc_ATACv2_nextgem_Chromium_Controller"
+counts   <- Read10X_h5(paste0(P, "_filtered_peak_bc_matrix.h5"))
+metadata <- read.csv(paste0(P, "_singlecell.csv"), header = TRUE, row.names = 1)
+chrom_assay <- CreateChromatinAssay(counts = counts, sep = c(":", "-"),
+                                    fragments = "fragments_chr22.tsv.gz",   # or the full file
+                                    min.cells = 10, min.features = 200)
+atac <- CreateSeuratObject(counts = chrom_assay, assay = "peaks", meta.data = metadata)
+## gene annotation (for TSS enrichment, gene activity, plots)
+annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
+seqlevelsStyle(annotations) <- "UCSC"      # Ensembl "1" -> UCSC "chr1"
+genome(annotations) <- "hg38"
+Annotation(atac) <- annotations
+atac
+```
+
+| Argument | Meaning |
+|---|---|
+| `sep = c(":", "-")` | How peak names are written (`chr1:100-200`) |
+| `fragments` | Path to the fragments file (needs its `.tbi`) |
+| `min.cells`, `min.features` | Drop peaks in < 10 cells; cells with < 200 peaks |
+
+## Per-cell QC metrics
+
+```r
+atac <- NucleosomeSignal(atac)                 # ratio of mono-nucleosome to nucleosome-free fragments
+atac <- TSSEnrichment(atac)                    # TSS enrichment score per cell
+atac$pct_reads_in_peaks <- atac$peak_region_fragments / atac$passed_filters * 100
+atac$blacklist_ratio <- FractionCountsInRegion(atac, assay = "peaks", regions = blacklist_hg38_unified)
+VlnPlot(atac, c("nCount_peaks", "TSS.enrichment", "blacklist_ratio", "nucleosome_signal", "pct_reads_in_peaks"),
+        pt.size = 0.1, ncol = 5)
+DensityScatter(atac, x = "nCount_peaks", y = "TSS.enrichment", log_x = TRUE, quantiles = TRUE)
+```
+
+| Metric | Meaning | Typical keep |
+|---|---|---|
+| `nCount_peaks` | Fragments in peaks (depth) | Within a sample's main range (e.g. 2,000–100,000) |
+| `TSS.enrichment` | Signal at TSSs vs flanks | > 2–4 |
+| `nucleosome_signal` | Mono-nucleosomal ÷ nucleosome-free fragments | < 2–4 |
+| `pct_reads_in_peaks` | FRiP × 100 | > 15–40 % |
+| `blacklist_ratio` | Fragments in blacklisted regions | < 0.01–0.05 |
+
+The Signac PBMC tutorial for this dataset uses:
+
+```r
+atac <- subset(atac, subset = nCount_peaks > 9000 & nCount_peaks < 100000 &
+                 pct_reads_in_peaks > 40 & blacklist_ratio < 0.01 &
+                 nucleosome_signal < 4 & TSS.enrichment > 4)
+atac
+```
+
+Treat these as an example for deep PBMC data; look at your own distributions.
+`TSSEnrichment(atac, fast = FALSE)` keeps the per-position data so you can plot
+`TSSPlot(atac, group.by = "high.tss")`; `FragmentHistogram(atac)` draws the
+fragment-length distribution per group.
+
+## Doublets
+
+| Tool | Idea |
+|---|---|
+| **scDblFinder** (`aggregateFeatures = TRUE`) | Artificial doublets + classifier, on peak counts |
+| **AMULET** | Doublets show > 2 overlapping fragments at a site (more than two DNA copies); in scDblFinder as `amulet()` |
+| ArchR `addDoubletScores` | Synthetic doublets projected into LSI |
+
+```r
+library(scDblFinder)
+dbl <- scDblFinder(GetAssayData(atac, assay = "peaks", layer = "counts"), aggregateFeatures = TRUE,
+                   nfeatures = 25, processing = "normFeatures")
+atac$doublet <- dbl$scDblFinder.class
+table(atac$doublet)
+```
+
+## Try it
+
+Run the code in order on the practice data, then:
+
+1. How many cells before and after filtering?
+2. Which metric removes the most cells?
+3. Plot `TSS.enrichment` against `nCount_peaks`: do low-quality cells form a separate group?
+
+`saveRDS(atac, "atac_qc.rds")`
+
+::: {.callout-warning}
+## Red flags
+
+| You see | Likely cause |
+|---|---|
+| Median TSS enrichment < 4 | Poor nuclei, over-lysis |
+| High nucleosome signal across cells | Under-tagmentation, or degraded nuclei |
+| A cluster with low FRiP / TSS later on | Low-quality cells left in |
+| Barcodes with very high counts | Doublets, or clumps |
+| High `mitochondrial` in `singlecell.csv` | Cytoplasmic contamination |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. What does a high nucleosome signal mean for a cell?
+2. Why use `peak_region_fragments / passed_filters` for FRiP?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Its fragments are mostly nucleosome-sized: little nucleosome-free signal, a sign
+   of poor tagmentation or quality.
+2. `passed_filters` is the cell's usable fragments (unique, mapped, not chrM);
+   `peak_region_fragments` those in peaks; their ratio is the fraction in peaks.
+:::
+:::

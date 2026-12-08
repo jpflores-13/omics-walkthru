@@ -1,0 +1,147 @@
+# Annotating peaks and finding motifs {#sec-chip-annotation}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Assign peaks to genes and genomic features with ChIPseeker or HOMER.
+- Find enriched DNA motifs with HOMER, and check that a TF ChIP finds its own motif.
+- Avoid the most common over-interpretations of peak annotation.
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4,s5,s7 other;
+  class s6 here;
+```
+:::
+
+## Where are my peaks?
+
+"Annotation" assigns each peak its **nearest gene** and the **kind of region**
+it's in (promoter, exon, intron, intergenic), from a GTF/TxDb.
+
+### ChIPseeker (R)
+
+```r
+library(ChIPseeker)
+library(TxDb.Hsapiens.UCSC.hg38.knownGene)
+library(org.Hs.eg.db)
+txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene
+
+peaks <- readPeakFile("CTCF_idr0.05.narrowPeak")
+anno  <- annotatePeak(peaks, tssRegion = c(-3000, 3000), TxDb = txdb, annoDb = "org.Hs.eg.db")
+plotAnnoPie(anno)            # share of peaks in promoters, introns, ...
+plotDistToTSS(anno)          # distance to the nearest TSS
+head(as.data.frame(anno)[, c("seqnames", "start", "end", "annotation", "SYMBOL", "distanceToTSS")])
+```
+
+| Argument | Meaning |
+|---|---|
+| `tssRegion` | What counts as "promoter": here ±3 kb around a TSS |
+| `TxDb` | Gene models (must match the genome build) |
+| `annoDb` | Adds gene symbols (`SYMBOL`) |
+
+### HOMER
+
+```bash
+annotatePeaks.pl CTCF_idr0.05.narrowPeak hg38 > CTCF_annotated.txt 2> annot.log
+```
+
+(HOMER's genome packages are installed once; with conda: `perl $CONDA_PREFIX/share/homer/configureHomer.pl -install hg38`,
+or give your own FASTA and GTF: `annotatePeaks.pl peaks.bed genome.fa -gtf genes.gtf`.)
+
+### What to expect
+
+| Target | Typical annotation |
+|---|---|
+| H3K4me3, Pol II | Mostly promoters |
+| H3K27ac | Promoters + intronic/intergenic enhancers |
+| CTCF | Spread out: introns, intergenic, some promoters |
+| Most TFs | Mostly distal (enhancers) |
+
+::: {.callout-warning}
+## Nearest gene ≠ target gene
+
+Enhancers often regulate genes hundreds of kb away, skipping the nearest one.
+Annotation describes **where** peaks are; it doesn't say **what they regulate**.
+Use Hi-C/HiChIP loops, eQTLs, or perturbations for that ([Hi-C module](../hi-c/assays.qmd)).
+:::
+
+## Motifs
+
+For a TF ChIP, the first sanity check is: *is the TF's own motif the top hit?*
+
+```bash
+## 200 bp around the summits of the top 1,000 peaks
+sort -k8,8gr CTCF_rep1_input_peaks.narrowPeak | head -1000 \
+  | awk 'BEGIN{OFS="\t"} {s=$2+$10; print $1, s-100, s+100, "pk"NR, ".", "+"}' > top1000_summits.bed
+findMotifsGenome.pl top1000_summits.bed hg38 homer_ctcf/ -size given -p 4 -nomotif
+```
+
+| Option | Meaning |
+|---|---|
+| `hg38` | Genome (or a FASTA path) |
+| `homer_ctcf/` | Output folder: `knownResults.html` (known motifs), `homerResults.html` (de novo) |
+| `-size given` | Use the regions as given (or `-size 200` around their centres) |
+| `-mask` | Use the repeat-masked genome |
+| `-nomotif` | Known motifs only (fast); drop it for de novo discovery |
+| `-p` | Threads |
+
+HOMER compares your regions to GC-matched random background regions. Other
+tools: **MEME-ChIP** (de novo + known, web or command line), **STREME**, and in R
+**monaLisa** or **chromVAR** (for ATAC).
+
+## Gene-set enrichment of peaks
+
+**GREAT** (web) and **rGREAT** (R) test whether regulatory domains near your peaks are
+enriched for GO terms, accounting for gene length and spacing. Plain GO tests on
+"nearest genes" are biased toward genes with large intergenic neighbourhoods.
+
+## Try it
+
+```bash
+cd $WALK/work_chip
+sort -k8,8gr peaks/CTCF_rep1_input_peaks.narrowPeak | head -500 \
+  | awk 'BEGIN{OFS="\t"} {s=$2+$10; print $1, s-100, s+100, "pk"NR, ".", "+"}' > top500.bed
+findMotifsGenome.pl top500.bed hg38 homer_ctcf -size given -p 4 -nomotif
+head -5 homer_ctcf/knownResults.txt | cut -f1,3,5,7
+```
+
+Is CTCF (or BORIS/CTCFL, its paralog) the top known motif? (Install HOMER's hg38 package first, as above.)
+
+::: {.callout-warning}
+## What to look out for
+
+- **Own motif not enriched** in a TF ChIP → weak IP or the antibody pulls down
+  something else (check top motifs: it may be a partner factor).
+- **Promoter-heavy annotation for a TF** that should be distal → open-chromatin
+  bias (common in CUT&Tag, and in ChIP without input).
+- **GC-rich "motifs"** (CpG-like) at the top: promoter bias, not your TF.
+- **Annotation build mismatch**: peaks on hg38 with an hg19 TxDb silently gives
+  nonsense.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why use summits ± 100 bp rather than whole peaks for motif finding?
+2. A peak is 80 kb from the nearest TSS. Does that make it uninteresting?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The binding motif is near the summit; long regions add unrelated sequence
+   and dilute enrichment.
+2. No: many enhancers are that far (or farther) from their target genes.
+:::
+:::

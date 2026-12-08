@@ -1,0 +1,145 @@
+# Normalisation, dimensionality reduction and clustering {#sec-sc-clustering}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Run the standard Seurat workflow and explain what every step and argument does.
+- Choose the number of PCs and the clustering resolution.
+- Read a UMAP correctly (and know what it can't tell you).
+
+**Approximate time:** 60 min (hands-on)
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger"] --> s1["QC"] --> s2["Clustering"] --> s3["Integration"] --> s4["Annotation"] --> s5["Pseudobulk DE"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s3,s4,s5 other;
+  class s2 here;
+```
+:::
+
+## The workflow
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["counts"] --> B["NormalizeData<br/>(log-normalise)"] --> C["FindVariableFeatures<br/>(2,000 HVGs)"] --> D["ScaleData<br/>(centre, scale)"] --> E["RunPCA"] --> F["FindNeighbors<br/>(kNN/SNN graph)"] --> G["FindClusters<br/>(Louvain/Leiden)"]
+  E --> H["RunUMAP<br/>(for plotting only)"]
+```
+
+```r
+library(Seurat)
+seu <- readRDS("pbmc_qc.rds")
+seu <- NormalizeData(seu, normalization.method = "LogNormalize", scale.factor = 10000)
+seu <- FindVariableFeatures(seu, selection.method = "vst", nfeatures = 2000)
+seu <- ScaleData(seu)                                     # vars.to.regress = "percent.mt" optional
+seu <- RunPCA(seu, npcs = 50)
+ElbowPlot(seu, ndims = 50)
+seu <- FindNeighbors(seu, dims = 1:20)
+seu <- FindClusters(seu, resolution = 0.5)
+seu <- RunUMAP(seu, dims = 1:20)
+DimPlot(seu, label = TRUE)
+```
+
+| Step | What and why | Key arguments |
+|---|---|---|
+| `NormalizeData` | Divide each cell's counts by its total, × 10,000, log1p. Removes depth differences | `scale.factor` |
+| `FindVariableFeatures` | Genes that vary more than expected for their mean: where the biology is | `nfeatures` (2,000–3,000) |
+| `ScaleData` | Each gene to mean 0, variance 1, so highly expressed genes don't dominate PCA | `vars.to.regress` (e.g. `percent.mt`, cell cycle scores) |
+| `RunPCA` | Compress 2,000 genes into ~50 components that capture most variation | `npcs` |
+| `ElbowPlot` | Variance per PC: pick where it flattens | |
+| `FindNeighbors` | Build a k-nearest-neighbour graph of cells in PC space | `dims` (PCs used), `k.param` (20) |
+| `FindClusters` | Find communities in the graph | `resolution` (higher = more, smaller clusters), `algorithm` (1 Louvain, 4 Leiden) |
+| `RunUMAP` | 2D layout for **visualisation** | `dims`, `n.neighbors`, `min.dist` |
+
+### SCTransform: one step instead of three
+
+```r
+seu <- SCTransform(seu, vars.to.regress = "percent.mt")   # replaces NormalizeData, FindVariableFeatures, ScaleData
+seu <- RunPCA(seu) |> FindNeighbors(dims = 1:30) |> FindClusters(resolution = 0.5) |> RunUMAP(dims = 1:30)
+```
+
+SCTransform models each gene's counts against sequencing depth (regularised
+negative binomial) and returns Pearson residuals. It often separates cell types
+better with more PCs. Use the `RNA` assay's log-normalised data (not `SCT`) for
+plotting genes and for most differential tests across clusters.
+
+## How many PCs? What resolution?
+
+- **PCs**: the elbow, then a few more. 10–30 is common; results are usually robust
+  within that range. Too few loses rare types; too many adds noise.
+- **Resolution**: no "right" value. Try several (0.2–1.5) and see which clusters are
+  stable and biologically interpretable:
+
+```r
+seu <- FindClusters(seu, resolution = c(0.2, 0.5, 0.8, 1.2))
+## clustree::clustree(seu, prefix = "RNA_snn_res.") shows how clusters split as resolution rises
+```
+
+Over-clustering splits one type into states that may be noise; under-clustering
+merges types. Annotation ([next chapter](annotation.qmd)) is where you decide.
+
+## Reading a UMAP
+
+- Clusters that sit apart **are** transcriptionally different.
+- **Distances between clusters, cluster sizes and shapes are not meaningful**:
+  UMAP distorts them. Two touching clusters aren't necessarily more similar than
+  two distant ones.
+- Colour by QC metrics (`FeaturePlot(seu, c("nCount_RNA", "percent.mt"))`) and by
+  sample: a cluster defined by low UMIs or by one sample is suspect.
+- Never do statistics on UMAP coordinates.
+
+## Cell cycle
+
+Proliferating cells may cluster by cell-cycle phase rather than type.
+
+```r
+seu <- CellCycleScoring(seu, s.features = cc.genes.updated.2019$s.genes,
+                        g2m.features = cc.genes.updated.2019$g2m.genes)
+DimPlot(seu, group.by = "Phase")
+## if phase dominates and isn't of interest: ScaleData(..., vars.to.regress = c("S.Score", "G2M.Score"))
+```
+
+## Try it
+
+Run the workflow on `pbmc_qc.rds`, then:
+
+1. Where does the elbow plot flatten?
+2. How many clusters at resolution 0.5? At 1.2?
+3. `FeaturePlot(seu, c("CD3E", "MS4A1", "CD14", "FCGR3A", "NKG7", "PPBP"))`: which
+   clusters are T cells, B cells, monocytes, NK cells, platelets?
+
+`saveRDS(seu, "pbmc_clustered.rds")`
+
+::: {.callout-warning}
+## What to look out for
+
+- **Clusters driven by QC metrics** (low UMI, high mito, doublets): go back to QC.
+- **Clusters driven by sample/batch**: integrate ([Integration](integration.qmd)).
+- **Regressing out things that are biology** (e.g. cell cycle in a proliferation study).
+- **Picking resolution to get the clusters you wanted**: report what you tried.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why scale genes before PCA?
+2. Two clusters are far apart on the UMAP. Are they more different than two neighbouring clusters?
+3. What does raising `resolution` do?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Otherwise the most highly expressed genes dominate the variance, and PCA mostly
+   reflects expression level rather than patterns across cells.
+2. Not necessarily: UMAP preserves local neighbourhoods, not global distances.
+3. More, smaller clusters (the community detection favours finer partitions).
+:::
+:::

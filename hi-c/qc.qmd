@@ -1,0 +1,166 @@
+# Hi-C quality control {#sec-hic-qc}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Read every line of Juicer's `inter_30.txt` and pairtools' stats.
+- Judge a library from four numbers: valid-pair yield, duplication, *trans* fraction, long-range *cis* fraction.
+- Decide whether a library is worth sequencing deeper.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s3,s4,s5,s6,s7 other;
+  class s2 here;
+```
+:::
+
+## Where reads go
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  T["Sequenced read pairs"] --> M["Alignable:<br/>normal + chimeric paired"]
+  T --> X["Unmapped, chimeric ambiguous,<br/>(collisions), MAPQ 0"]
+  M --> U["Unique"] --> V["Valid Hi-C contacts<br/>(MAPQ ≥ 30)"]
+  M --> D["Duplicates (PCR, optical)"]
+  U --> IF["Intra-fragment<br/>(not contacts)"]
+  U --> LQ["Below MAPQ 30"]
+  V --> TR["Inter-chromosomal (trans)"]
+  V --> SR["Intra, < 20 kb (short cis)"]
+  V --> LR["Intra, > 20 kb (long cis)"]
+```
+
+## `inter_30.txt`, line by line
+
+```
+Sequenced Read Pairs:  4,000,000
+ Normal Paired: 2,612,412 (65.31%)
+ Chimeric Paired: 765,206 (19.13%)
+ Chimeric Ambiguous: 270,190 (6.75%)
+ Unmapped: 352,192 (8.80%)
+ Ligation Motif Present: 1,165,203 (29.13%)
+Alignable (Normal+Chimeric Paired): 3,377,618 (84.44%)
+Unique Reads: 3,302,154 (82.55%)
+PCR Duplicates: 74,388 (1.86%)
+Optical Duplicates: 1,076 (0.03%)
+Library Complexity Estimate: 98,412,733
+Intra-fragment Reads: 172,505 (4.31% / 5.22%)
+Below MAPQ Threshold: 512,377 (12.81% / 15.52%)
+Hi-C Contacts: 2,617,272 (65.43% / 79.26%)
+ Ligation Motif Present: 1,002,155  (25.05% / 30.35%)
+ 3' Bias (Long Range): 70% - 30%
+ Pair Type %(L-I-O-R): 25% - 25% - 25% - 25%
+Inter-chromosomal: 446,810  (11.17% / 13.53%)
+Intra-chromosomal: 2,170,462  (54.26% / 65.73%)
+Short Range (<20Kb): 790,404  (19.76% / 23.94%)
+Long Range (>20Kb): 1,379,866  (34.50% / 41.79%)
+```
+
+(Example numbers. Two percentages = of sequenced pairs / of unique reads.)
+
+| Line | Meaning | Look for |
+|---|---|---|
+| Normal / Chimeric Paired | Both mates mapped; chimeric = a junction inside a read, resolved | Chimeric share rises with longer reads |
+| Chimeric Ambiguous | Junction reads that can't be resolved (> 2 loci) | Usually < 10 % |
+| Unmapped | Either mate unmapped | < 10–15 % (higher: contamination, adapters, wrong genome) |
+| Ligation Motif Present | Reads containing the re-ligated junction sequence | Higher = better ligation; ~20–40 % for MboI with 100+ bp reads |
+| Unique Reads | Alignable minus duplicates | |
+| PCR / Optical Duplicates | Copies | Rising fast with depth = library running out |
+| **Library Complexity Estimate** | Estimated number of unique molecules in the library | Compare with how many you plan to sequence: if you'll sequence close to it, most new reads will be duplicates |
+| Intra-fragment Reads | Both sides in the same restriction fragment: undigested or self-ligated DNA, **not** contacts | Low (< 10 %) |
+| Below MAPQ Threshold | Contacts dropped because a side has MAPQ < 30 | |
+| **Hi-C Contacts** | Valid contacts at MAPQ ≥ 30 | The yield: % of sequenced pairs that you can use |
+| 3' Bias | Share of reads near the 3' vs 5' end of fragments | Strong imbalance → digestion/fill-in problems |
+| Pair Type %(L-I-O-R) | Orientation of the two reads (left, inner, outer, right) for long-range contacts | ~25 % each (random orientation for true contacts) |
+| **Inter-chromosomal** | *Trans* contacts | in situ Hi-C typically 10–30 %; **> 40 %** suggests random ligation (noise) |
+| Short Range (< 20 kb) | *Cis*, close | Excess → many unligated / dangling-end fragments |
+| **Long Range (> 20 kb)** | *Cis*, far: most informative for structure | Higher is better: ≳ 30–40 % of contacts in good libraries |
+
+These guide values are **rules of thumb** from the Juicer/Aiden-lab and Arima
+documentation and experience, not strict cut-offs. Compare libraries from the
+same protocol with each other.
+
+```bash
+Rscript ./scripts/juicerSummary.R      # dietJuicer: every inter_30.txt in one table
+```
+
+## pairtools stats {#pairtools-stats}
+
+pairtools (MicroCPipe, 4DN, Dovetail) reports the same ideas with different names:
+
+| Stat | Meaning |
+|---|---|
+| `total` | Read pairs |
+| `total_unmapped`, `total_single_sided_mapped`, `total_mapped` | Mapping outcome |
+| `total_dups`, `total_nodups` | Duplicates / unique pairs |
+| `cis`, `trans` | Same / different chromosome |
+| `cis_1kb+`, `cis_10kb+`, `cis_20kb+`, ... | *Cis* pairs farther than 1, 10, 20 kb |
+| `pair_types/UU`, `/WW`, ... | Count per pair type |
+| `dist_freq/...` | Contacts per distance and orientation (for P(s) by orientation) |
+
+MultiQC has a pairtools module that plots these across samples. For **Micro-C**,
+*cis* < 1 kb is naturally large (nucleosome-scale contacts); judge `cis_1kb+` and
+`cis_20kb+` instead.
+
+## Depth decisions
+
+Sequence a **shallow pilot** (10–25 M pairs) per library, check `inter_30.txt`, then:
+
+- Good valid-pair yield, low duplicates, high complexity estimate → sequence deep.
+- High duplicates already at pilot depth → the library is exhausted; make another.
+- High *trans* / intra-fragment / short-range → ligation or digestion problem; fix the protocol.
+
+## Try it
+
+```bash
+## pairtools stats from the pairs Try it (with dietJuicer: open output/{group}/{group}_inter_30.txt)
+cd $WALK/work_hic
+grep -E "^(total|total_mapped|total_dups|total_nodups|cis|trans|cis_1kb\+|cis_20kb\+)\b" hic.stats.txt \
+  | awk '{print $1"\t"$2}'
+```
+
+From the [pairs Try it](alignment-pairs.qmd#try-it): compute the duplicate rate
+(`total_dups / total_mapped`) and the *trans* share (`trans / total_nodups`).
+
+::: {.callout-warning}
+## Red flags
+
+| You see | Likely cause |
+|---|---|
+| Hi-C contacts < 40 % of sequenced pairs | Poor ligation, digestion, or mapping |
+| Inter-chromosomal > 40 % | Random ligation (nuclei broke, over-digestion) |
+| Intra-fragment / short-range dominating | Undigested or dangling-end DNA, poor biotin pull-down |
+| Duplicates > 20 % at pilot depth | Low complexity: don't sequence deeper |
+| Ligation motif ~0 % | Wrong `ligation` setting, or the enzyme/fill-in failed |
+| Pair orientations far from 25 % each | Library artefacts |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why are intra-fragment reads not counted as contacts?
+2. A library has 55 % inter-chromosomal contacts. Good or bad?
+3. The library complexity estimate is 80 M; you planned 500 M reads. What happens?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Both ends come from the same restriction fragment: undigested or self-ligated
+   DNA, which says nothing about 3D contacts.
+2. Bad: true contacts are mostly *cis*; that many *trans* contacts points to random
+   ligation noise.
+3. Most of the extra reads would be duplicates of the ~80 M unique molecules;
+   sequencing that deep is wasted.
+:::
+:::

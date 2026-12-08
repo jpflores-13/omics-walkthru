@@ -1,0 +1,116 @@
+# HiChIP and PLAC-seq {#sec-hichip}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how HiChIP differs from Hi-C and why it needs different loop calling.
+- Process HiChIP with the Hi-C tools you know, then call loops with FitHiChIP.
+- Check HiChIP-specific quality: enrichment at ChIP peaks.
+
+**Approximate time:** 35 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4,s5,s6 other;
+  class s7 here;
+```
+:::
+
+## The idea
+
+HiChIP (and PLAC-seq, almost the same) adds a **ChIP step** after in situ ligation:
+only contacts involving chromatin bound by your protein (H3K27ac, H3K4me3, CTCF,
+cohesin/SMC1A, YY1, ...) are kept. You get **protein-centred contact maps** with
+10–20× fewer reads than Hi-C for comparable loop detection at those anchors.
+
+```
+Hi-C:      all contacts                  ░▒▓ everywhere
+HiChIP:    contacts touching ChIP peaks  ▓ rows/columns through peak bins only
+```
+
+Consequence: the map is **not uniform**. Bins at ChIP peaks have huge coverage,
+others almost none, so **matrix balancing (ICE/KR) and Hi-C loop callers' local
+background models don't apply directly**. A HiChIP "loop" must be judged against the
+expected contacts *given* the anchors' ChIP enrichment.
+
+## Processing
+
+The read-to-contact steps are the same as Hi-C: `bwa mem -5SP` + pairtools (the
+Dovetail HiChIP workflow), HiC-Pro, or Juicer/dietJuicer. You also need **peaks** for
+the target, from a matching ChIP-seq/CUT&Tag, or called **from the HiChIP data itself**
+(reads near the diagonal behave like ChIP; FitHiChIP and hichipper can do this).
+
+## Loop calling
+
+| Tool | Approach |
+|---|---|
+| **FitHiChIP** | Models contact counts against distance *and* anchor coverage (bias regression); calls peak-to-peak (and peak-to-all) loops at chosen FDR; optional merging of nearby loops |
+| **hichipper** | Peak calling from HiChIP reads and loop calling (Mango-based) from HiC-Pro output |
+| **MAPS** | Positive-Poisson regression for PLAC-seq/HiChIP; also for differential analysis |
+
+FitHiChIP is run with a config file:
+
+```
+ValidPairs=/path/sample.allValidPairs.gz        # HiC-Pro valid pairs (or a contact matrix)
+PeakFile=/path/H3K27ac_peaks.narrowPeak
+OutDir=/path/fithichip_out
+ChrSizeFile=/path/hg38.chrom.sizes
+IntType=3            # 3 = peak-to-all, 1 = peak-to-peak, 4 = all-to-all
+BINSIZE=5000
+LowDistThr=20000
+UppDistThr=2000000
+UseP2PBackgrnd=1     # loose (1) or stringent (0) background
+BiasType=1           # 1 = coverage-based bias
+MergeInt=1           # merge adjacent loops
+QVALUE=0.01
+```
+
+```bash
+bash FitHiChIP_HiCPro.sh -C configfile_H3K27ac
+```
+
+(Check FitHiChIP's documentation for the full key list; it changes between versions.)
+
+## HiChIP QC
+
+| Metric | Why |
+|---|---|
+| Standard Hi-C stats (valid pairs, duplicates, *cis/trans*) | Same library chemistry ([QC](qc.qmd)) |
+| **Fraction of reads in ChIP peaks** (near-diagonal reads at peaks) | Did the ChIP enrich? Dovetail suggests well above background |
+| Duplication | HiChIP libraries are low-complexity; often high |
+| Peaks recovered vs. ChIP-seq | Anchor quality |
+
+::: {.callout-warning}
+## What to look out for
+
+- **Running HiCCUPS / ICE on HiChIP** without care: coverage bias from the ChIP
+  creates false "loops" at every strong peak pair.
+- **Peaks from a different cell type or condition**: anchors won't match.
+- **Comparing HiChIP loop strength between conditions** where the ChIP target itself
+  changes (e.g. H3K27ac goes down): the anchor change and the contact change are
+  confounded. Normalise for anchor ChIP signal, or use Hi-C/Micro-C to confirm.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why can't you balance a HiChIP matrix like a Hi-C matrix?
+2. What does `IntType=1` vs `3` mean in FitHiChIP?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Balancing assumes all bins should be equally visible; in HiChIP, uneven coverage is
+   the *signal* (ChIP enrichment), so balancing would distort it.
+2. `1` = loops between two peak anchors; `3` = loops with at least one peak anchor.
+:::
+:::

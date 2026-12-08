@@ -1,0 +1,128 @@
+# Annotation from scRNA-seq, motifs and differential accessibility {#sec-scatac-integration-motifs}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Annotate scATAC cells by transferring labels from an scRNA-seq reference.
+- Find differentially accessible peaks between clusters, correctly.
+- Find motifs enriched in those peaks, and per-cell TF activity with chromVAR.
+
+**Approximate time:** 50 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger ATAC"] --> s1["QC"] --> s2["LSI + clusters"] --> s3["Peaks + genes"] --> s4["Labels + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3 other;
+  class s4 here;
+```
+:::
+
+## Label transfer from scRNA-seq
+
+Use an annotated scRNA-seq dataset of the same tissue (here: your PBMC object from
+the [scRNA module](../scrna-seq/annotation.qmd), or a larger reference) and match it
+to the scATAC **gene activities**:
+
+```r
+rna <- readRDS("../practice_scrna/pbmc_annotated.rds")           # has rna$celltype
+DefaultAssay(atac) <- "RNA"                                       # gene activities
+anchors <- FindTransferAnchors(reference = rna, query = atac, features = VariableFeatures(rna),
+                               reference.assay = "RNA", query.assay = "RNA", reduction = "cca")
+pred <- TransferData(anchorset = anchors, refdata = rna$celltype,
+                     weight.reduction = atac[["lsi"]], dims = 2:30)
+atac <- AddMetaData(atac, metadata = pred)
+DefaultAssay(atac) <- "peaks"
+DimPlot(atac, group.by = "predicted.id", label = TRUE) + NoLegend()
+hist(atac$prediction.score.max)        # low scores = uncertain labels
+```
+
+| Argument | Meaning |
+|---|---|
+| `reduction = "cca"` | Canonical correlation: suitable across modalities |
+| `weight.reduction = atac[["lsi"]]` | Use the ATAC LSI to weight anchors |
+| `prediction.score.max` | Confidence of each cell's label |
+
+## Differential accessibility
+
+```r
+Idents(atac) <- "predicted.id"
+da <- FindMarkers(atac, ident.1 = "CD14 Mono", ident.2 = "CD4 T", test.use = "LR",
+                  latent.vars = "nCount_peaks", min.pct = 0.05)
+head(da)
+ClosestFeature(atac, regions = rownames(da)[1:10])
+```
+
+| Argument | Why |
+|---|---|
+| `test.use = "LR"` | Logistic regression: lets you add covariates |
+| `latent.vars = "nCount_peaks"` | Corrects for differences in depth between cells |
+| `min.pct = 0.05` | Peaks are sparse: a lower detection cut-off than for RNA |
+
+For conditions with replicates, use **pseudobulk** (sum fragments per peak per
+sample, DESeq2), as for scRNA ([Differential](../scrna-seq/differential.qmd)).
+
+## Motif enrichment
+
+```r
+library(JASPAR2020); library(TFBSTools); library(BSgenome.Hsapiens.UCSC.hg38)
+pfm <- getMatrixSet(JASPAR2020, opts = list(collection = "CORE", tax_group = "vertebrates", all_versions = FALSE))
+atac <- AddMotifs(atac, genome = BSgenome.Hsapiens.UCSC.hg38, pfm = pfm)
+top.da <- rownames(da[da$p_val < 0.005 & da$avg_log2FC > 1, ])
+enriched <- FindMotifs(atac, features = top.da)        # background: GC-matched peaks
+head(enriched)
+MotifPlot(atac, motifs = head(enriched$motif))
+```
+
+## chromVAR: TF activity per cell
+
+```r
+atac <- RunChromVAR(atac, genome = BSgenome.Hsapiens.UCSC.hg38)
+spi1 <- ConvertMotifID(atac, name = "SPI1")      # motif ID for SPI1 (PU.1) in this JASPAR release
+DefaultAssay(atac) <- "chromvar"
+FeaturePlot(atac, features = spi1, min.cutoff = "q10", max.cutoff = "q90")
+DefaultAssay(atac) <- "peaks"
+```
+
+chromVAR deviations measure how accessible each motif's peaks are in a cell compared with
+matched background peaks ([bulk explanation](../atac-seq/differential-motifs.qmd#chromvar)).
+Motif IDs (like `MA0080.5`) depend on the JASPAR release, which is why the code looks them up by name.
+
+## Try it
+
+1. Transfer labels from your scRNA PBMC object. How confident are the predictions?
+2. Run `FindMarkers` between monocytes and T cells; what's near the top peaks?
+3. Which motifs are enriched in monocyte-specific peaks? (Expect SPI1/PU.1, CEBP.)
+
+::: {.callout-warning}
+## What to look out for
+
+- **Reference from another tissue or species**: confident-looking but wrong labels.
+- **Low `prediction.score.max`**: populations absent from the reference.
+- **Cell-level tests between conditions**: pseudoreplication, as in scRNA.
+- **Motif families**: many TFs share near-identical motifs (e.g. the ETS or AP-1
+  families); a motif hit says "a member of this family", not which one.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does label transfer use gene activities, not peaks?
+2. Why include `nCount_peaks` as a latent variable?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The scRNA reference is measured in genes; gene activities put the ATAC cells in
+   comparable (gene-level) features.
+2. Cells with more fragments have more peaks detected; without correcting for depth,
+   differences in depth look like differences in accessibility.
+:::
+:::

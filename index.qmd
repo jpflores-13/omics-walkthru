@@ -7,14 +7,26 @@ count tables, genome-browser tracks and QC reports. You don't need any
 background in programming or bioinformatics: the Foundations part starts
 from "what is a terminal?" and "what is a `.gz` file?".
 
-The first module covers **bulk RNA-seq**. Each chapter takes one processing
-step, explains what problem it solves, shows the command, has you run it
-yourself on a small practice dataset, and tells you how to judge whether it
-worked. Everything runs on a laptop, a workstation or a computing cluster. The
-steps follow [bagPipes](https://github.com/PhanstielLab/bagPipes) `RNApipe`, a
-Snakemake pipeline (Trim Galore → Salmon + HISAT2 → deepTools → tximport), but
-the ideas apply to any RNA-seq pipeline. Later modules will cover **ATAC-seq** and
-**ChIP-seq / CUT&Tag / CUT&RUN** in the same way.
+The book has six modules. Each chapter takes one processing step, explains
+what problem it solves, shows the command and its arguments, has you run it
+yourself on a small public practice dataset, and tells you how to judge whether
+it worked and what to look out for. Everything runs on a laptop, a workstation or a
+computing cluster, and the steps follow the lab's pipelines
+([bagPipes](https://github.com/PhanstielLab/bagPipes) for RNA-seq, ChIP and ATAC;
+[dietJuicer](https://github.com/PhanstielLab/dietJuicer) for Hi-C), while the ideas
+apply to any pipeline.
+
+| Module | What it covers | Lab pipeline |
+|---|---|---|
+| [RNA-seq](rna-seq/after-submission.qmd) | FASTQ → Salmon/HISAT2 → counts, tracks, DESeq2; plus how TT-seq differs | bagPipes RNApipe |
+| [ChIP-seq, CUT&RUN, CUT&Tag](chip-seq/assays.qmd) | Alignment, ChIP QC, MACS and SEACR peaks, IDR, tracks, motifs, differential binding | bagPipes ChIPpipe |
+| [ATAC-seq](atac-seq/assay.qmd) | Tn5, chrM and Tn5-shift filtering, ATAC QC, peaks, footprints, differential accessibility | bagPipes ATACpipe |
+| [Hi-C, Micro-C, HiChIP](hi-c/assays.qmd) | Chimeric alignment, pairs, `.hic`/`.mcool`, QC, compartments, TADs, loops, differential | dietJuicer, MicroCPipe |
+| [Single-cell RNA-seq](scrna-seq/technology.qmd) | Cell Ranger, QC, Seurat clustering, integration, annotation, pseudobulk | Cell Ranger + Seurat |
+| [Single-cell ATAC-seq](scatac-seq/technology.qmd) | Cell Ranger ATAC, Signac QC, LSI, peaks per cluster, label transfer, motifs | Cell Ranger ATAC + Signac |
+
+The Foundations chapters (shell, file formats, computing) are shared by all modules:
+start there if the command line is new to you.
 
 ::: {.callout-note}
 **This is a curriculum, not a manual.** It explains the *why* behind each
@@ -29,7 +41,7 @@ are the reference.
 
 ## What you will be able to do
 
-By the end of the RNA-seq module you should be able to:
+By the end of the RNA-seq module you should be able to (each other module lists its own objectives at the top of every chapter):
 
 1. Use the shell to look inside any file in the pipeline, compressed or not,
    and say what each line and column means (FASTQ, FASTA, GTF, BED, bedGraph,
@@ -71,7 +83,7 @@ flowchart LR
   class FQ,TQ,SF,CM,DE,BAM,BW file;
 ```
 
-## The road map
+## The road map (RNA-seq module)
 
 ```{mermaid}
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%

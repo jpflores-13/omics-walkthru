@@ -1,0 +1,94 @@
+# The Hi-C pipeline map and practice setup {#sec-hic-map}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- See the two standard routes from FASTQ to contact maps: Juicer/dietJuicer → `.hic`,
+  and pairtools/cooler (MicroCPipe) → `.mcool`, and when to use each.
+- Know which analyses need which file.
+- Set up the practice data.
+
+**Approximate time:** 25 min (plus downloads)
+:::
+
+## The pipeline at a glance
+
+![Hi-C / Micro-C subway map: the Juicer route (dietJuicer) and the pairtools/cooler route (MicroCPipe) share the start and meet again in the analyses.](../img/hic_subway.svg){fig-alt="Subway map: FASTQ split and aligned with bwa mem; the Juicer line goes through chimera handling, fragment assignment, sort, dedup, statistics to .hic files; the pairtools line goes through parse, sort, dedup to pairs, cooler and mcool; both feed QC and analysis lines: compartments, TADs, loops, differential."}
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  FQ[("FASTQ R1/R2")] --> BWA["bwa mem -SP5M / -5SP<br/>(each read aligned separately,<br/>chimeras kept)"]
+  BWA --> J1["Juicer route<br/>(dietJuicer)"] & P1["pairtools route<br/>(MicroCPipe, Dovetail, 4DN)"]
+  J1 --> J2["chimeric_blacklist.awk<br/>fragment.pl, sort, dups.awk"] --> MND[("merged_nodups")]
+  MND --> ST["inter.txt / inter_30.txt"] & HIC[(".hic<br/>MAPQ≥1 and ≥30")]
+  P1 --> P2["pairtools parse → sort<br/>→ dedup → stats"] --> PRS[(".pairs")]
+  PRS --> COOL[(".cool → .mcool<br/>(balanced)")]
+  HIC -.->|"hic2cool"| COOL
+  HIC --> JA["Juicebox, HiCCUPS, Arrowhead,<br/>SIP, Mustache, plotgardener"]
+  COOL --> CA["cooltools: P(s), compartments,<br/>insulation, pileups, dots;<br/>Mustache, chromosight, HiGlass"]
+```
+
+| | Juicer route (dietJuicer) | pairtools route (MicroCPipe) |
+|---|---|---|
+| Alignment | `bwa mem -SP5M` | `bwa mem -5SP -T0` |
+| Contact calling | Juicer awk/perl scripts | `pairtools parse` |
+| Restriction fragments | Used (`site MboI`), or `site none` | Not needed |
+| Main outputs | `merged_nodups`, `inter_30.txt`, `.hic` (MAPQ ≥ 1 and ≥ 30) | `.pairs`, stats, `.cool`/`.mcool` (+ `.hic`) |
+| Normalisation | KR, VC, SCALE (`addNorm`) | ICE (`cooler balance`) |
+| Best for | Hi-C with restriction enzymes, Juicebox, HiCCUPS | Micro-C, Arima, cooltools analyses |
+
+Both are good for any of the assays; **pick by the downstream tools you'll use**,
+and convert when needed ([formats](formats.qmd#converting)).
+
+## Which analysis needs which file
+
+| Analysis | Input | Chapter |
+|---|---|---|
+| QC | `inter_30.txt` / pairtools stats | [QC](qc.qmd) |
+| Browsing | `.hic` (Juicebox), `.mcool` (HiGlass), either (plotgardener) | [Matrices](matrices.qmd) |
+| P(s), compartments, insulation, pileups | `.mcool` (balanced) | [cooltools](cooltools.qmd) |
+| Loops | `.hic` (HiCCUPS, SIP) or `.mcool` (cooltools dots, Mustache, chromosight) | [Loops](loops.qmd) |
+| Differential | per-replicate maps | [Differential](differential.qmd) |
+
+## Practice setup {#practice}
+
+Processing Hi-C from FASTQ needs a BWA index of the genome (~5 GB RAM to build)
+and hours of compute even for a few million reads, so this module has **two**
+practice sets:
+
+1. **Analysis (laptop-friendly)**: cooltools' test data. Micro-C from human
+   foreskin fibroblasts (HFF; Krietenstein et al. 2020), chr2 and chr17,
+   multi-resolution `.mcool`, plus HFF CTCF ChIP-seq peaks and signal. Also mouse
+   ES cell Micro-C before/after RAD21 (cohesin) depletion (Hsieh et al. 2022), for
+   a differential example. Used in [cooltools](cooltools.qmd), [Loops](loops.qmd)
+   and [Differential](differential.qmd).
+2. **Processing (cluster)**: the first 4 M read pairs of GM12878 in situ Hi-C
+   (MboI; Rao 2014, HIC001, run SRR1658570). Used in [Alignment and pairs](alignment-pairs.qmd)
+   and [dietJuicer](dietjuicer.qmd).
+
+```bash
+export WALK=~/omics-walkthru-practice
+## Tools
+conda env create -f $WALK/omics-walkthru/envs/hic.yml && conda activate hic
+## Juicer Tools (Java) for .hic files, HiCCUPS, Arrowhead
+curl -L -o $WALK/juicer_tools.jar https://s3.amazonaws.com/hicfiles.tc4ga.com/public/juicer/juicer_tools_1.22.01.jar
+
+## 1. Analysis data (~500 MB), downloaded through cooltools
+mkdir -p $WALK/practice_hic && cd $WALK/practice_hic
+python -c "import cooltools; [cooltools.download_data(k, cache=True, data_dir='.') for k in
+  ['HFF_MicroC', 'HFF_CTCF_fc', 'HFF_CTCF_binding', 'mESC_dRAD21_UT', 'mESC_dRAD21_IAA']]"
+ls -lh     # test.mcool, test_CTCF.bigWig, test_CTCF.bed.gz, dRAD21_UT/IAA.mm10.mapq_30.mcool
+
+## 2. Processing data (cluster): FASTQs and a BWA index
+bash $WALK/omics-walkthru/practice-data/get_module_data.sh hic $WALK/practice_hic_fastq
+bash $WALK/omics-walkthru/practice-data/get_dna_references.sh $WALK/references_dna --bwa
+```
+
+::: {.callout-tip collapse="true"}
+## Phanstiel lab: Longleaf shortcuts
+
+dietJuicer's config already points at the lab's hg38 BWA index and chrom sizes;
+the MboI site file ships in `restriction_sites/`. Micro-C: MicroCPipe has
+Longleaf profiles. Use `module load` for bwa, samtools, java and pairtools.
+:::

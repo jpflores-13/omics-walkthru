@@ -1,0 +1,26 @@
+## R packages for the scRNA-seq and scATAC-seq modules (Seurat / Signac).
+## conda env create -f envs/singlecell-r.yml && conda activate singlecell-r
+## Solving this environment can take a while. Installing the same packages inside an
+## existing R (install.packages / BiocManager::install) works just as well.
+name: singlecell-r
+channels: [conda-forge, bioconda]
+dependencies:
+  - r-base>=4.3
+  - r-seurat
+  - r-signac
+  - r-harmony
+  - r-soupx
+  - r-ggplot2
+  - r-patchwork
+  - bioconductor-scdblfinder
+  - bioconductor-singler
+  - bioconductor-celldex
+  - bioconductor-deseq2
+  - bioconductor-ensdb.hsapiens.v86
+  - bioconductor-chromvar
+  - bioconductor-jaspar2020
+  - bioconductor-motifmatchr
+  - bioconductor-tfbstools
+  - bioconductor-bsgenome.hsapiens.ucsc.hg38
+  - htslib
+  - macs3

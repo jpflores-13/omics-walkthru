@@ -1,0 +1,74 @@
+# slitherFlow spec for the ChIP-seq / CUT&RUN / CUT&Tag module (https://github.com/mikemartinez99/slitherFlow).
+# Render:  slitherflow render img/subway/chip_subway.yaml -o img/chip_subway.svg
+# Solid stations = bagPipes ChIPpipe; optional (dashed) = extra steps taught in the module.
+
+title: "ChIP-seq · CUT&RUN · CUT&Tag"
+subtitle: "omics-walkthru module  ·  solid = bagPipes ChIPpipe, dashed = added in the course"
+
+input: {label: "Input", sublabel: "Paired-end", file: "FASTQ"}
+
+trunk:
+  stations:
+    - {name: "Trimming", tool: "Trim Galore"}
+    - {name: "Alignment", tool: "BWA mem / Bowtie2"}
+    - {name: "Filter", tool: "MAPQ, blacklist", optional: true}
+    - name: "Duplicates"
+      tool: "Picard"
+      outputs: [{file: "BAM", label: "Filtered alignments"}]
+  lines: [peaks, tracks, qc]
+
+lines:
+  peaks:
+    name: "Peaks"
+    color: "#0072B2"
+    row: -1
+    stations:
+      - {name: "MACS", tool: "macs2 callpeak"}
+      - {name: "SEACR", tool: "CUT&RUN/Tag", optional: true}
+      - {name: "Replicates", tool: "IDR / overlap", optional: true}
+      - name: "Count matrix"
+        tool: "bedtools multicov"
+        outputs: [{file: "TSV", label: "Peaks x samples"}]
+  tracks:
+    name: "Tracks"
+    color: "#009E73"
+    row: 0
+    stations:
+      - name: "Signal"
+        tool: "bamCoverage"
+        outputs: [{file: "bigWig", label: "Coverage"}]
+      - {name: "Heatmaps", tool: "deepTools", optional: true}
+  analysis:
+    name: "Analysis"
+    color: "#E69F00"
+    row: -2
+    optional: true
+    from: {line: peaks, station: "Count matrix"}
+    stations:
+      - {name: "Annotation", tool: "ChIPseeker / HOMER", optional: true}
+      - {name: "Motifs", tool: "HOMER", optional: true}
+      - {name: "Differential", tool: "DESeq2 / DiffBind", optional: true}
+  qc:
+    name: "Quality control"
+    color: "#CC79A7"
+    row: 2
+    to: terminus
+    stations:
+      - {name: "ChIP QC", tool: "fingerprint, FRiP", optional: true}
+      - {name: "Report", tool: "MultiQC"}
+  readqc:
+    name: "Quality control"
+    color: "#CC79A7"
+    from: input
+    row: 3
+    to: terminus
+    stations:
+      - {name: "Read QC", tool: "FastQC"}
+
+terminus: {name: "QC report", sublabel: "MultiQC + ChIP QC", row: 2, file: "HTML"}
+
+footnote: >-
+  Dashed = not in bagPipes ChIPpipe; taught in the module (MAPQ/blacklist filtering, SEACR for CUT&RUN/Tag,
+  IDR, heatmaps, ChIP QC, annotation, motifs, differential binding).
+
+style: {spacing: 175, branch_spacing: 150, row_height: 110}

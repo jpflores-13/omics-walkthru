@@ -1,0 +1,146 @@
+# Tracks, heatmaps and profiles {#sec-chip-tracks}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Make normalised bigWigs (CPM, RPGC, input-subtracted, log2 ratio) and know when each is right.
+- Draw heatmaps and average profiles around TSSs or peaks with deepTools.
+- Avoid the classic track-comparison mistakes.
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4,s6,s7 other;
+  class s5 here;
+```
+:::
+
+## Coverage tracks
+
+bagPipes' `signal` rule runs `bamCoverage -b sample.bam -o sample.bw`: raw read
+counts in 50 bp bins, **not normalised** ([same as RNA-seq](../rna-seq/signal-tracks.qmd)).
+For ChIP you usually want normalised, fragment-extended tracks:
+
+```bash
+bamCoverage -b CTCF_rep1_nodups.bam -o CTCF_rep1.cpm.bw \
+  --binSize 10 --normalizeUsing CPM --extendReads --ignoreDuplicates \
+  --blackListFileName $BLACKLIST -p 4
+```
+
+| Option | Meaning |
+|---|---|
+| `--binSize` | bp per value: 10 for detailed tracks, 50 default |
+| `--normalizeUsing` | `CPM` (counts per million mapped reads), `RPGC` (1× genome coverage; needs `--effectiveGenomeSize`), `BPM`, `RPKM`, `None` |
+| `--effectiveGenomeSize` | Mappable genome size for RPGC. GRCh38: 2913022398 (all non-N bases); deepTools' docs also list read-length-specific values (e.g. ~2.7e9 for 50 bp reads) |
+| `--extendReads` | Draw the whole fragment (paired-end: real length; single-end: give a length) |
+| `--ignoreDuplicates` | Skip duplicates if still present |
+| `--blackListFileName` | Zero out blacklisted regions |
+| `--scaleFactor` | Multiply by a number you computed, e.g. a **spike-in** factor (use with `--normalizeUsing None`) |
+| `--centerReads` | Centre fragments on their middle: sharper TF signal |
+
+### ChIP over input
+
+```bash
+bamCompare -b1 CTCF_rep1_nodups.bam -b2 input_rep1_nodups.bam -o CTCF_rep1.log2ratio.bw \
+  --operation log2 --scaleFactorsMethod readCount --binSize 25 --extendReads \
+  --blackListFileName $BLACKLIST -p 4
+```
+
+`--operation`: `log2` (ratio), `subtract`, `ratio`, `mean`; `--pseudocount 1` avoids
+dividing by zero. MACS's `-B --SPMR` bedGraphs are another option: convert them with
+`bedGraphToBigWig` (sort first, `sort -k1,1 -k2,2n`).
+
+### Which normalisation?
+
+| Goal | Track |
+|---|---|
+| Look at one sample | CPM or RPGC |
+| Compare samples of the same target and similar quality | CPM, same settings for all |
+| Show enrichment over background | log2(ChIP / input) |
+| Global changes (inhibitor, degron) | **Spike-in** scale factor |
+
+## Heatmaps and profiles
+
+Two steps: `computeMatrix` collects signal around a set of regions;
+`plotHeatmap` / `plotProfile` draw it.
+
+```bash
+computeMatrix reference-point --referencePoint TSS -R $TSS \
+  -S CTCF_rep1.cpm.bw H3K4me3.cpm.bw H3K27me3.cpm.bw \
+  -a 3000 -b 3000 --binSize 50 --skipZeros --missingDataAsZero -p 4 -o tss_matrix.gz
+plotHeatmap -m tss_matrix.gz -o tss_heatmap.png --colorMap Blues --sortUsing mean \
+  --samplesLabel CTCF H3K4me3 H3K27me3 --zMin 0 --heatmapHeight 12
+plotProfile -m tss_matrix.gz -o tss_profile.png --perGroup
+```
+
+| `computeMatrix` | Meaning |
+|---|---|
+| `reference-point` | Align regions on one point (TSS, peak summit, `center`) |
+| `scale-regions` | Stretch every region (e.g. gene bodies) to the same length (`--regionBodyLength 5000`) |
+| `-a` / `-b` | bp after / before the reference point |
+| `-R` | Regions (BED); several files = several groups |
+| `-S` | bigWigs |
+| `--skipZeros` | Drop regions with no signal in any sample |
+
+`plotHeatmap --kmeans 3` clusters regions into groups with similar patterns.
+
+## In IGV
+
+Load bigWigs **with the same scale** (select tracks → right-click → *Group
+Autoscale*), the peak files, and the gene track. For CTCF, look at a few strong
+peaks: sharp, symmetric, present in both replicates, absent from input.
+
+## Try it
+
+```bash
+cd $WALK/work_chip
+for S in K562_CTCF_ChIP_rep1 K562_CTCF_input_rep1 K562_H3K4me3_CUTTag K562_H3K27me3_CUTTag; do
+  bamCoverage -b ${S}_nodups.bam -o ${S}.cpm.bw --binSize 25 --normalizeUsing CPM \
+    --extendReads --blackListFileName $BLACKLIST -p 4
+done
+computeMatrix reference-point --referencePoint TSS -R $TSS \
+  -S K562_CTCF_ChIP_rep1.cpm.bw K562_H3K4me3_CUTTag.cpm.bw K562_H3K27me3_CUTTag.cpm.bw \
+  -a 5000 -b 5000 --skipZeros -p 4 -o tss.gz
+plotHeatmap -m tss.gz -o tss.png --samplesLabel CTCF H3K4me3 H3K27me3 --kmeans 3
+```
+
+Which mark is strongest exactly at TSSs? Which genes have H3K27me3 instead?
+
+::: {.callout-warning}
+## What to look out for
+
+- **Raw-count tracks compared between samples**: depth differences look like biology.
+- **Autoscaled IGV tracks**: each track gets its own y-axis; a flat input can look
+  as tall as a ChIP. Always group-autoscale.
+- **Heatmaps sorted by the same sample you're interpreting**: sorting creates
+  apparent patterns; say how you sorted.
+- **RPGC with the wrong effective genome size**: off by a constant factor.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Two CTCF samples have 10 M and 40 M reads. Which `--normalizeUsing` makes their tracks comparable?
+2. When is a log2(ChIP/input) track better than CPM?
+3. What does `--extendReads` change for paired-end data?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. `CPM` (or RPGC): both scale by sequencing depth.
+2. When the input itself is uneven (amplified or open regions), so you want to
+   show enrichment over background, not raw coverage.
+3. It fills in the whole fragment between the mates instead of only the read
+   positions, giving smooth, correctly placed signal.
+:::
+:::

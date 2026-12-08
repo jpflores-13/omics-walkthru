@@ -1,0 +1,119 @@
+# The ChIP / CUT&Tag pipeline map and practice setup {#sec-chip-map}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Follow a read from FASTQ to peaks, tracks and a count table.
+- Know which bagPipes ChIPpipe rule does each step, and what it leaves out.
+- Set up the practice data used by every *Try it* box in this module.
+
+**Approximate time:** 30 min (plus downloads)
+:::
+
+## The pipeline at a glance
+
+![ChIP-seq / CUT&RUN / CUT&Tag subway map. Solid stops are what bagPipes ChIPpipe runs; dashed stops are common extra steps covered in this module.](../img/chip_subway.svg){fig-alt="Subway map: FASTQ through trimming, alignment, duplicate removal into a filtered BAM; then lines for peaks (MACS, SEACR, IDR, count matrix), tracks (bigWig, heatmaps), QC (FastQC, fingerprint, FRiP, MultiQC), and analysis (annotation, motifs, differential binding)."}
+
+The same steps as a flow of files:
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  FQ[("FASTQ.gz")] -->|"Trim Galore"| TQ[("trimmed")]
+  TQ -->|"BWA mem / Bowtie2"| B1[("sorted BAM")]
+  B1 -->|"Picard MarkDuplicates<br/>(+ MAPQ, blacklist)"| B2[("filtered BAM")]
+  B2 -->|"MACS (ChIP)<br/>SEACR (CUT&Tag)"| PK[("peaks")]
+  B2 -->|"bamCoverage"| BW[("bigWig")]
+  PK -->|"merge + bedtools multicov"| CM[("peak × sample<br/>counts")]
+  CM -->|"DESeq2 / DiffBind"| DB[("differential<br/>binding")]
+  PK -->|"HOMER, ChIPseeker"| AN[("motifs,<br/>annotation")]
+  BW -->|"computeMatrix,<br/>plotHeatmap"| HM["heatmaps"]
+```
+
+## bagPipes ChIPpipe, rule by rule
+
+| Rule | Tool (version) | Does | Chapter |
+|---|---|---|---|
+| `fastqc` | FastQC 0.12.1 | Read QC on raw FASTQ | [RNA-seq: FastQC](../rna-seq/fastqc.qmd) |
+| `trim` | Trim Galore 0.6.10 | Adapter / quality trimming | [RNA-seq: Trimming](../rna-seq/trimming.qmd) |
+| `align` | BWA 0.7.17, samtools 1.22, Picard 3.4 | `bwa mem` → sort → flagstat → **remove duplicates** → index | [Alignment and filtering](alignment.qmd) |
+| `signal` | deepTools 3.5.4 | `bamCoverage` → bigWig (raw counts, 50 bp bins) | [Tracks and heatmaps](tracks.qmd) |
+| `peaks` | MACS 2.2.9.1 | `macs2 callpeak` (no control; see the chapter) | [Peak calling](peak-calling.qmd) |
+| `mergeAlign`, `mergeSignal` | samtools, deepTools | Pool replicates into one BAM / bigWig (when `mergeBy` is set) | [RNA-seq: Merging](../rna-seq/merging.qmd) |
+| `multiqc` | MultiQC 1.28 | One QC report | [RNA-seq: MultiQC](../rna-seq/multiqc.qmd) |
+| `countMatrix` | bedtools 2.31.1 | Merge all peaks; count reads per sample in each | [Replicates and consensus peaks](replicates.qmd) |
+
+**What ChIPpipe does not do** (and this module covers, so you can add them or
+run them afterwards): MAPQ filtering, blacklist filtering, an input/IgG control
+in peak calling, fragment-aware (`BAMPE`) peak calling, CUT&Tag-specific peak
+calling (SEACR) and spike-in scaling, ChIP-specific QC (fingerprint, FRiP,
+cross-correlation, complexity), IDR, annotation, motifs and differential binding.
+
+::: {.callout-note collapse="true"}
+## Other pipelines you'll meet in papers
+
+| Pipeline | For | Notes |
+|---|---|---|
+| [ENCODE ChIP-seq pipeline](https://github.com/ENCODE-DCC/chip-seq-pipeline2) | ChIP-seq | The standard behind ENCODE's QC numbers: Bowtie2/BWA, MAPQ 30, Picard, MACS2, IDR, SPP |
+| [nf-core/chipseq](https://nf-co.re/chipseq) | ChIP-seq | BWA, Picard, MACS2 with input, extensive QC, consensus peaks, DESeq2 |
+| [nf-core/cutandrun](https://nf-co.re/cutandrun) | CUT&RUN, CUT&Tag | Bowtie2, spike-in scaling, SEACR and MACS2, IgG handling |
+| [Henikoff lab CUT&Tag tutorial](https://yezhengstat.github.io/CUTTag_tutorial/) | CUT&Tag | Step-by-step Bowtie2 → SEACR with *E. coli* spike-in; the basis of [the CUT&Tag chapter](cutrun-cuttag.qmd) |
+:::
+
+## Practice setup {#practice}
+
+All *Try it* boxes in this module use one small, public dataset, set up once.
+
+**Data**: the first 2 million read pairs of each of:
+
+| Name | Assay | Run | Study |
+|---|---|---|---|
+| `K562_CTCF_ChIP_rep1`, `_rep2` | CTCF ChIP-seq, 2 × 50 bp | SRR22257258, SRR22257257 | PRJNA900264 |
+| `K562_CTCF_input_rep1`, `_rep2` | Matching inputs | SRR22257250, SRR22257249 | PRJNA900264 |
+| `K562_H3K4me3_CUTTag` | CUT&Tag, 2 × 25 bp | SRR8383516 | PRJNA512492 (Kaya-Okur 2019) |
+| `K562_H3K27me3_CUTTag` | CUT&Tag | SRR8754600 | PRJNA512492 |
+| `K562_IgG_CUTTag` | CUT&Tag IgG control | SRR8754611 | PRJNA512492 |
+
+All are K562 cells, so you can compare a sharp factor (CTCF), an active mark
+(H3K4me3) and a repressive mark (H3K27me3) in one cell type.
+
+```bash
+## 1. Tools
+conda env create -f omics-walkthru/envs/chip-atac.yml     # once
+conda activate chip-atac
+
+## 2. Data (~1 GB) and references (~4.5 GB: prebuilt Bowtie2 index, chrom sizes, blacklist, TSSs)
+export WALK=~/omics-walkthru-practice; cd $WALK
+bash omics-walkthru/practice-data/get_module_data.sh chip practice_chip
+bash omics-walkthru/practice-data/get_dna_references.sh references_dna
+
+## 3. Shortcuts (load in every new terminal: source $WALK/env_chip.sh)
+cat > $WALK/env_chip.sh <<EOF
+export WALK=$WALK
+export CHIP=$WALK/practice_chip
+export BT2=$WALK/references_dna/bowtie2/GRCh38_noalt_as/GRCh38_noalt_as
+export SIZES=$WALK/references_dna/hg38.chrom.sizes
+export BLACKLIST=$WALK/references_dna/hg38-blacklist.v2.bed.gz
+export TSS=$WALK/references_dna/tss.bed
+EOF
+source $WALK/env_chip.sh; ls $CHIP
+mkdir -p $WALK/work_chip && cd $WALK/work_chip
+```
+
+::: {.callout-note}
+## Why Bowtie2 in the exercises when bagPipes uses BWA?
+
+A prebuilt Bowtie2 index for the whole human genome can be downloaded, so it
+runs on a laptop in minutes. Building a BWA index yourself takes 1–2 hours
+(`get_dna_references.sh ... --bwa`). Both are standard for ChIP-seq and give
+very similar results. The [alignment chapter](alignment.qmd) shows both commands.
+:::
+
+::: {.callout-tip collapse="true"}
+## Phanstiel lab: Longleaf shortcuts
+
+bagPipes' BWA indexes are listed in `config/ChIPconfig.yaml`
+(`/proj/phanstiel_lab/Reference/human/hg38/indices/bwa/hg38_gencode`), and every
+tool in this module is available with `module load`. Use an interactive job
+(`srun -p interact ...`) for the *Try it* boxes.
+:::

@@ -1,0 +1,159 @@
+# From FASTQ to counts: Cell Ranger {#sec-cellranger}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Run `cellranger count` and explain each argument.
+- Know what Cell Ranger does inside (alignment, barcode and UMI correction, cell calling).
+- Read the web summary and spot a failed run.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger"] --> s1["QC"] --> s2["Clustering"] --> s3["Integration"] --> s4["Annotation"] --> s5["Pseudobulk DE"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s1,s2,s3,s4,s5 other;
+  class s0 here;
+```
+:::
+
+## What `cellranger count` does
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["R1: barcode + UMI"] --> B["Correct barcodes against<br/>the whitelist (1 mismatch)"]
+  C["R2: cDNA"] --> D["Align (STAR) to genome;<br/>assign to genes (GTF)"]
+  B & D --> E["Count UMIs per gene per barcode<br/>(collapse PCR duplicates,<br/>correct UMI errors)"]
+  E --> F["Call cells<br/>(UMI curve + EmptyDrops-like)"]
+  F --> G[("filtered + raw matrices,<br/>BAM, web summary")]
+```
+
+- **Barcodes** are checked against the list of all barcodes on the gel beads (the
+  "whitelist"); one-mismatch errors are corrected.
+- **Reads → genes**: STAR aligns read 2; a read counts for a gene if it's exonic
+  (and intronic too, with `--include-introns true`, default since Cell Ranger 7).
+- **UMIs**: reads with the same barcode, UMI and gene are one molecule.
+- **Cell calling**: barcodes with many UMIs are cells; borderline ones are tested
+  against the ambient profile of near-empty droplets.
+
+## The command
+
+```bash
+cellranger count --id=pbmc_1k \
+  --transcriptome=/path/to/refdata-gex-GRCh38-2024-A \
+  --fastqs=/path/to/pbmc_1k_v3_fastqs \
+  --sample=pbmc_1k_v3 \
+  --create-bam=true \
+  --localcores=16 --localmem=64
+```
+
+| Argument | Meaning |
+|---|---|
+| `--id` | Output folder name |
+| `--transcriptome` | A **10x reference** folder (genome FASTA + GTF + STAR index), e.g. `refdata-gex-GRCh38-2024-A`; make custom ones (transgenes, GFP) with `cellranger mkref` |
+| `--fastqs` | Folder with the FASTQs |
+| `--sample` | FASTQ name prefix before `_S1_L001_R1_001.fastq.gz` |
+| `--create-bam` | `true`/`false`: required since Cell Ranger 8. `false` saves time and space if you don't need the BAM |
+| `--include-introns` | Count intronic reads (default `true` since v7). **Must be true for nuclei** |
+| `--expect-cells` / `--force-cells` | Hint for / override of cell calling. Use only if automatic calling clearly fails |
+| `--chemistry` | Usually auto-detected (`SC3Pv3`, `SC5P-PE`, ...) |
+| `--localcores`, `--localmem` | CPUs and GB of RAM it may use |
+
+Other subcommands: `cellranger multi` (gene expression + feature barcoding /
+CellPlex / VDJ in one config), `cellranger aggr` (combine runs, depth-normalised;
+usually unnecessary when you integrate in Seurat), `cellranger mkref`.
+
+Runs take hours (≈ 1 h per 100 M reads with 16 cores) and need ~64 GB RAM: run with `sbatch`.
+
+## The web summary {#the-web-summary}
+
+| Metric | Meaning | Typical / good |
+|---|---|---|
+| **Estimated Number of Cells** | Barcodes called as cells | Close to what you loaded × ~60 % recovery |
+| **Mean Reads per Cell** | Reads ÷ cells | ≥ 20,000 |
+| **Median Genes per Cell** | | PBMC v3: ~1,500–2,500; varies by cell type |
+| **Median UMI Counts per Cell** | | Varies; compare samples of the same type |
+| Valid Barcodes | Reads with a whitelisted barcode | > 75 % (10x warns below) |
+| Valid UMIs | | > 75 % |
+| **Sequencing Saturation** | Fraction of reads that are duplicates of a seen UMI | 30–70 %; higher = deeper sequencing adds little |
+| Q30 Bases in Barcode / RNA Read | Base quality | > 90 % / > 65 % |
+| Reads Mapped Confidently to Genome / Transcriptome | | > 80 % / > 30–60 % |
+| Reads Mapped to Intronic Regions | | Cells: 10–30 %; nuclei: much higher (40–70 %) |
+| **Fraction Reads in Cells** | Reads from cell barcodes vs. ambient | > 70 % (lower = lots of ambient RNA) |
+
+### The barcode rank ("knee") plot
+
+Barcodes sorted by UMI count (log–log). A good sample shows a **plateau of cells,
+a steep cliff, then a long tail** of empty droplets. Cells are coloured; the cliff is
+where Cell Ranger draws the line.
+
+```
+UMIs │▔▔▔▔▔▔╲
+     │       ╲          ← steep cliff: clear separation of cells vs empty droplets
+     │        ╲___
+     │            ▔▔▔▔▔▔▔╲___  ← empty droplets (ambient RNA)
+     └──────────────────────── barcode rank
+```
+
+A gradual slope with no clear cliff means poor separation: low-quality cells,
+lots of ambient RNA, or many dying cells.
+
+## Alternatives
+
+| Tool | Notes |
+|---|---|
+| **STARsolo** | STAR's built-in single-cell mode; Cell Ranger-like results, much faster, open-source; `--soloFeatures Gene GeneFull Velocyto` |
+| **alevin-fry** (`simpleaf`) | Salmon-based, fast, low memory; USA (spliced/unspliced/ambiguous) counts for velocity |
+| **kallisto \| bustools** (`kb count`) | Very fast pseudoalignment; good for quick looks and velocity |
+
+Results differ a little in gene counts per cell; don't mix tools within one study.
+
+## Try it
+
+Open `practice_scrna/pbmc_1k_v3_web_summary.html`:
+
+1. How many cells, and median genes per cell?
+2. What's the sequencing saturation? Would deeper sequencing help much?
+3. Does the barcode rank plot have a clear cliff?
+
+(With `--full` FASTQs and a 10x reference on a cluster, run the command above and
+compare your numbers with the downloaded summary.)
+
+::: {.callout-warning}
+## What to look out for
+
+| Web summary shows | Likely cause |
+|---|---|
+| Far fewer cells than expected | Clogs, wetting failure, cell death; or cell calling confused by ambient RNA |
+| Far more cells than expected | Debris/ambient barcodes called as cells; check low-UMI cells |
+| Fraction reads in cells < 50 % | Lots of ambient RNA (lysed cells): plan SoupX/CellBender |
+| Low mapping to transcriptome | Wrong reference/species; nuclei with introns off |
+| No knee | Poor quality sample |
+| "Low fraction of reads in cells" / chemistry warnings | Read the warning text: Cell Ranger explains |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why must `--include-introns` be true for single-nucleus data?
+2. Sequencing saturation is 85 %. Would sequencing twice as deep find many more molecules?
+3. What's in the tail of the barcode rank plot?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Nuclear RNA is largely unspliced, so many reads fall in introns; without them you
+   lose much of the signal.
+2. No: most new reads would be duplicates of molecules already seen.
+3. Empty droplets containing only ambient RNA (and some debris).
+:::
+:::

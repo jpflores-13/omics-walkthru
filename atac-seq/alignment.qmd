@@ -1,0 +1,171 @@
+# Alignment and ATAC-specific filtering {#sec-atac-alignment}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Trim Nextera adapters and align ATAC reads with the right fragment-length limit.
+- Apply the standard ATAC filters: MAPQ, proper pairs, duplicates, chrM, blacklist.
+- Shift reads to Tn5 cut sites, and know when it matters.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["Peaks"] --> s3["Tracks + footprints"] --> s4["Differential + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s1,s2,s3,s4 other;
+  class s0 here;
+```
+:::
+
+## Trimming: Nextera adapters
+
+Tn5 inserts **Nextera** adapters, not TruSeq. Nucleosome-free fragments are often
+shorter than the read, so many reads run into adapter.
+
+```bash
+trim_galore --paired --nextera -o trim R1.fastq.gz R2.fastq.gz
+```
+
+`--nextera` trims `CTGTCTCTTATACACATCT` (Trim Galore also auto-detects it).
+bagPipes runs Trim Galore with auto-detection, which normally finds Nextera.
+FastQC's *Adapter content* plot showing "Nextera Transposase Sequence" rising
+early in the read is **normal** for ATAC.
+
+## Aligning
+
+```bash
+## Bowtie2 (ENCODE-style); -X 2000 so that multi-nucleosome fragments still count as proper pairs
+bowtie2 -p 8 --very-sensitive -X 2000 -x $BT2 -1 R1_val_1.fq.gz -2 R2_val_2.fq.gz 2> sample.bowtie2.log \
+  | samtools view -u | samtools sort -o sample_sorted.bam
+## BWA-MEM (bagPipes): no maximum insert size to set
+bwa mem -t 8 $BWA_INDEX R1_trimmed.fastq.gz R2_trimmed.fastq.gz | samtools view -u | samtools sort -o sample_sorted.bam
+```
+
+::: {.callout-important}
+## Bowtie2's default `-X 500` cuts the nucleosome ladder
+
+Pairs farther apart than `-X` aren't "proper". With the default 500 bp, di- and
+tri-nucleosome fragments become improper and are removed by a proper-pair filter,
+which distorts QC and loses signal. Use `-X 2000` for ATAC.
+:::
+
+## The filters
+
+```bash
+## 1. proper pairs, MAPQ >= 30, no unmapped/secondary/QC-fail
+samtools view -b -f 2 -F 772 -q 30 sample_sorted.bam > sample_q30.bam    # 772 = 4 + 256 + 512
+## 2. duplicates
+picard MarkDuplicates -I sample_q30.bam -O sample_nodup.bam -M sample_dup.txt --REMOVE_DUPLICATES true
+samtools index sample_nodup.bam
+## 3. drop chrM (and unplaced contigs): keep only chr1-22, X, Y
+samtools view -b sample_nodup.bam $(cut -f1 $SIZES | grep -v chrM) > sample_noM.bam
+samtools index sample_noM.bam
+## 4. blacklist
+bedtools intersect -v -abam sample_noM.bam -b $BLACKLIST > sample_final.bam
+samtools index sample_final.bam
+```
+
+**How bagPipes drops chrM:**
+
+```bash
+samtools idxstats sample_nodups_sorted.bam | cut -f 1 | grep -v 'chrM' | xargs samtools view -b sample_nodups_sorted.bam > sample_nodups_filtered_sorted.bam
+```
+
+`idxstats` lists every reference sequence, plus a last line `*` for unmapped reads.
+Passing `*` as a region to `samtools view` returns the **unmapped** reads, so
+bagPipes' filtered BAM still contains unmapped reads (harmless for peak calling,
+but they inflate read totals used for FRiP). It also keeps alt/random contigs if
+the genome has them.
+
+**Report chrM % before removing it**: it's a key QC number.
+
+```bash
+samtools idxstats sample_nodup.bam | awk '{t+=$3} $1=="chrM"{m=$3} END{printf "chrM: %.1f%%\n", 100*m/t}'
+```
+
+## Tn5 shift {#tn5-shift}
+
+Shift + strand reads by **+4** and − strand reads by **−5** so that read ends mark
+the centre of the Tn5 insertion.
+
+```bash
+alignmentSieve -b sample_final.bam -o sample_shifted.bam --ATACshift -p 4
+samtools sort -o sample_shifted.sorted.bam sample_shifted.bam && samtools index sample_shifted.sorted.bam
+```
+
+| Analysis | Shift needed? |
+|---|---|
+| Peak calling, differential accessibility | Not really (a few bp don't change 200 bp+ peaks) |
+| Footprinting (TOBIAS), base-level cut-site tracks, motif-centred profiles | **Yes** |
+
+TOBIAS and many single-cell tools apply the shift themselves; check before
+shifting twice. `alignmentSieve --ATACshift` output is **unsorted**: sort it.
+
+## Fragments BED
+
+```bash
+samtools sort -n -o byname.bam sample_final.bam
+bedtools bamtobed -bedpe -i byname.bam 2>/dev/null \
+  | awk 'BEGIN{OFS="\t"} $1==$4 {s=($2<$5?$2:$5)+4; e=($3>$6?$3:$6)-5; if(e>s) print $1, s, e}' \
+  | sort -k1,1 -k2,2n > sample.fragments.bed
+```
+
+(Shifted: +4 at the left end, −5 at the right end of each fragment.)
+
+## Try it {#try-it}
+
+`source $WALK/env_atac.sh; conda activate chip-atac; cd $WALK/work_atac`
+
+```bash
+for S in GM12878_ATAC_rep1 GM12878_ATAC_rep2; do
+  trim_galore --paired --nextera -o trim $ATAC/${S}_R1_001.fastq.gz $ATAC/${S}_R2_001.fastq.gz
+  bowtie2 -p 4 --very-sensitive -X 2000 -x $BT2 \
+    -1 trim/${S}_R1_001_val_1.fq.gz -2 trim/${S}_R2_001_val_2.fq.gz 2> ${S}.bowtie2.log \
+    | samtools view -u | samtools sort -o ${S}_sorted.bam
+  samtools view -b -f 2 -F 772 -q 30 ${S}_sorted.bam > ${S}_q30.bam
+  picard MarkDuplicates -I ${S}_q30.bam -O ${S}_nodup.bam -M ${S}_dup.txt --REMOVE_DUPLICATES true
+  samtools index ${S}_nodup.bam
+  samtools idxstats ${S}_nodup.bam | awk -v s=$S '{t+=$3} $1=="chrM"{m=$3} END{printf "%s chrM: %.1f%%\n", s, 100*m/t}'
+  samtools view -b ${S}_nodup.bam $(cut -f1 $SIZES | grep -v chrM) > ${S}_noM.bam
+  bedtools intersect -v -abam ${S}_noM.bam -b $BLACKLIST > ${S}_final.bam && samtools index ${S}_final.bam
+done
+```
+
+What fraction of reads came from chrM in this pre-Omni-ATAC data?
+
+::: {.callout-warning}
+## What to look out for
+
+| Symptom | Likely cause |
+|---|---|
+| chrM > 50 % | Classic protocol, or many dead cells; usable but costs depth |
+| Duplication > 40 % | Few cells / over-amplification |
+| Proper-pair % low with Bowtie2 | `-X` left at 500 |
+| Alignment rate < 80 % | Adapters not trimmed (use `--nextera`), contamination |
+| Shifted BAM gives errors | It's unsorted: sort and index |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does `-X 2000` matter more for ATAC than for ChIP?
+2. Why report chrM % before filtering?
+3. Do you need the Tn5 shift for calling peaks?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. ATAC has multi-nucleosome fragments of 300–600+ bp that are real signal;
+   Bowtie2's default would call them improper.
+2. It's a key quality metric (cell health, protocol); after filtering it's 0.
+3. Not really; it matters for footprinting and base-resolution analyses.
+:::
+:::

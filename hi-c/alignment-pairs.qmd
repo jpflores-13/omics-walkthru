@@ -1,0 +1,161 @@
+# Aligning Hi-C reads and making pairs {#sec-hic-pairs}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain why Hi-C reads are aligned as **single** reads, and what a chimeric read is.
+- Know the BWA options Juicer and Micro-C use (`-SP5M`, `-5SP -T0`).
+- Turn alignments into valid contacts with pairtools, option by option.
+
+**Approximate time:** 50 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s1,s2,s3,s4,s5,s6,s7 other;
+  class s0 here;
+```
+:::
+
+## Why Hi-C alignment is different
+
+A normal paired-end aligner assumes the two mates come from **one** fragment, a
+few hundred bp apart, facing each other. In Hi-C the two mates come from **two
+different places** joined by ligation; they can be megabases apart or on different
+chromosomes. So:
+
+- each mate is aligned **independently** (no pairing assumptions);
+- a read that crosses the **ligation junction** is **chimeric**: its first part
+  maps to locus A, the rest to locus B.
+
+```
+fragment after ligation:   ─────A──────╳──────B──────
+read 1 →                   ========>                      maps to A (5' part)
+read 2 ←                                    <========     maps to B
+read 1 if it crosses ╳:    ===========╳====>              chimeric: A then B
+```
+
+Only the **5'-most** alignment of each read marks where that read's side of the
+contact is.
+
+## BWA settings
+
+```bash
+## Juicer / dietJuicer (in situ Hi-C)
+bwa mem -SP5M -t 8 hg38.fa R1.fastq.gz R2.fastq.gz > sample.sam
+## Micro-C (Dovetail recipe; MicroCPipe)
+bwa mem -5SP -T0 -t 8 hg38.fa R1.fastq.gz R2.fastq.gz | samtools view -bh - > sample.bam
+```
+
+| Option | Meaning |
+|---|---|
+| `-S` | Skip mate rescue (don't try to place one mate near the other) |
+| `-P` | Skip pairing: each mate keeps its own best alignment |
+| `-5` | For split (chimeric) reads, report the **5'-most** part as the primary alignment |
+| `-M` | Mark shorter split hits as secondary (Juicer's awk script expects this) |
+| `-T0` | Report alignments of any score (pairtools filters later) |
+
+## The pairtools route
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  B["BAM (bwa -5SP)"] --> P["pairtools parse<br/>classify each read pair"] --> S["pairtools sort"] --> D["pairtools dedup"] --> SP["pairtools split<br/>(.pairs + BAM)"]
+  D --> STATS["stats"]
+  SP --> C["cooler cload pairs<br/>→ .cool"]
+```
+
+```bash
+pairtools parse --min-mapq 40 --walks-policy 5unique --max-inter-align-gap 30 \
+  --nproc-in 8 --nproc-out 8 --chroms-path hg38.chrom.sizes sample.bam \
+  | pairtools sort --nproc 8 --tmpdir=./tmp \
+  | pairtools dedup --nproc-in 8 --nproc-out 8 --mark-dups --output-stats sample.stats.txt \
+  | pairtools split --nproc-in 8 --nproc-out 8 --output-pairs sample.pairs.gz --output-sam sample.unsorted.bam
+```
+
+| Command / option | Meaning |
+|---|---|
+| `parse` | Reads name-grouped alignments, finds each side's 5' position, assigns a **pair type** ([types](formats.qmd#pairs-format)) |
+| `--min-mapq 40` | Below this, a side counts as multi-mapped (`M`). Dovetail uses 40 for Micro-C; 30 is also common |
+| `--walks-policy 5unique` | For reads with several junctions ("walks"), report the two 5'-most unique alignments |
+| `--max-inter-align-gap 30` | Gaps ≤ 30 bp between split alignments are tolerated (not called a walk) |
+| `--chroms-path` | Chromosome sizes: which chromosomes, and their order |
+| `sort` | Sort by chromosome and position (needed for dedup) |
+| `dedup --mark-dups` | Pairs whose both ends match within 3 bp (default `--max-mismatch 3`) are duplicates (`DD`) |
+| `--output-stats` | Summary: total, mapped, duplicates, cis/trans, distance distribution ([QC](qc.qmd#pairtools-stats)) |
+| `split` | Write the pairs (and optionally a BAM) |
+
+Then make a contact matrix:
+
+```bash
+cooler cload pairs -c1 2 -p1 3 -c2 4 -p2 5 hg38.chrom.sizes:1000 sample.pairs.gz sample.1000.cool
+cooler zoomify --balance -p 8 -r 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+  -o sample.mcool sample.1000.cool
+```
+
+`-c1 2 -p1 3 -c2 4 -p2 5` tells cooler which columns hold chrom1/pos1/chrom2/pos2;
+`hg38.chrom.sizes:1000` = 1 kb bins. `zoomify` makes the coarser resolutions and
+`--balance` computes ICE weights at each ([Matrices](matrices.qmd)).
+
+## The Juicer route
+
+dietJuicer does the equivalent with Juicer's scripts ([dietJuicer](dietjuicer.qmd)):
+`chimeric_blacklist.awk` classifies reads (normal, chimeric, collisions, unmapped,
+MAPQ 0), `fragment.pl` assigns restriction fragments, `sort` + `dups.awk` remove
+duplicates (and optical duplicates), producing `merged_nodups`.
+
+## Try it (cluster) {#try-it}
+
+```bash
+cd $WALK && mkdir -p work_hic && cd work_hic
+R1=$WALK/practice_hic_fastq/GM12878_HiC_HIC001_R1_001.fastq.gz
+R2=$WALK/practice_hic_fastq/GM12878_HiC_HIC001_R2_001.fastq.gz
+REF=$WALK/references_dna/bwa/hg38.fa; SIZES=$WALK/references_dna/hg38.chrom.sizes
+bwa mem -5SP -T0 -t 8 $REF $R1 $R2 | samtools view -bh - > hic.bam
+mkdir -p tmp
+pairtools parse --min-mapq 30 --walks-policy 5unique --max-inter-align-gap 30 --chroms-path $SIZES hic.bam \
+  | pairtools sort --tmpdir=./tmp | pairtools dedup --mark-dups --output-stats hic.stats.txt \
+  | pairtools split --output-pairs hic.pairs.gz
+grep -E "^(total|total_mapped|total_dups|total_nodups|cis|trans|cis_20kb\+)\b" hic.stats.txt
+cooler cload pairs -c1 2 -p1 3 -c2 4 -p2 5 $SIZES:10000 hic.pairs.gz hic.10kb.cool
+cooler balance hic.10kb.cool
+```
+
+What share of pairs are duplicates, *trans* (inter-chromosomal), and *cis* > 20 kb?
+
+::: {.callout-warning}
+## What to look out for
+
+- **Aligning Hi-C with normal paired-end settings** (no `-SP` / `-5SP`): BWA forces
+  mates together and mangles long-range contacts.
+- **Trimming adapters off Hi-C reads aggressively**: usually unnecessary (BWA
+  soft-clips); never trim off the ligation junction.
+- **MAPQ cutoff too low**: repeats create false long-range contacts. Use 30 (or 40).
+- **Inconsistent chromosome lists** between `--chroms-path` and the cooler bins:
+  contacts on missing chromosomes are dropped.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why is `-P` essential for Hi-C?
+2. A read maps 60 bp to chr3 then 40 bp to chr8. What is it, and which part sets its contact position?
+3. What does `pair_type DD` mean?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Without it BWA tries to pair mates as if they came from one short fragment;
+   Hi-C mates are often far apart.
+2. A chimeric read crossing a ligation junction; its 5'-most part (chr3) gives its position.
+3. A duplicate pair (both ends match another pair).
+:::
+:::

@@ -1,0 +1,65 @@
+# Running bagPipes ATACpipe {#sec-atacpipe}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Run ATACpipe and find its outputs.
+- Check the settings that matter for ATAC.
+- Add the ATAC steps ATACpipe doesn't do.
+
+**Approximate time:** 25 min (plus run time)
+:::
+
+ATACpipe works like ChIPpipe ([Running ChIPpipe](../chip-seq/running-chippipe.qmd)):
+`ATACsamplesheet.txt`, `config/ATACconfig.yaml`, then `sbatch ATACpipe.sh`. The
+launcher (`workflows/ATACpipeLauncher.snakefile`) picks the merged or unmerged
+Snakefile based on `mergeBy`. There's **no single-end branch**: ATAC must be paired-end.
+
+## Config: what to check
+
+```yaml
+samplesheet: 'ATACsamplesheet.txt'
+fileNamesFrom: ['Project', 'Cell_Type', 'Time', 'Bio_Rep', 'Tech_Rep']
+mergeBy: ['Project', 'Cell_Type', 'Time']
+bwamem: '/path/to/bwa/index/hg38.fa'
+```
+
+| Key | Check |
+|---|---|
+| `fileNamesFrom`, `mergeBy` | Columns must exist in the samplesheet (the shipped sheet has them) |
+| `bwamem` | All reference lines are commented out in `main`: set one |
+| Mitochondrial name | The chrM filter greps for `chrM`: genomes that call it `MT` (Ensembl) won't be filtered |
+| Species | `-g hs` is hard-coded in the Snakefiles |
+| `mergeBy` | ⚠ Changes the MACS `--shift` (100 unmerged vs 0 merged; see [Peaks](peaks.qmd#what-bagpipes-runs)) |
+
+## Outputs
+
+```
+output/
+├── align/{sample}_nodups_filtered_sorted.bam(.bai)   # dups removed, chrM removed (unmapped reads still in)
+├── align/{sample}_stats.txt, _dup_metrics.txt         # flagstat is from BEFORE filtering
+├── signal/{sample}.bw                                 # raw counts, 50 bp
+├── mergeAlign/, mergeSignal/                          # with mergeBy
+├── peaks/{sample or mergeName}_peaks.narrowPeak ...
+├── peaks/{runName}_peakCounts.tsv
+└── QC/{runName}_multiqc_report.html
+```
+
+## What to add
+
+| Step | Chapter |
+|---|---|
+| chrM % per sample (from `_stats.txt` won't show it: use `samtools idxstats` on a BAM before filtering, or rerun from FASTQ) | [Alignment](alignment.qmd) |
+| MAPQ / proper-pair filter, blacklist | [Alignment](alignment.qmd#the-filters) |
+| Fragment sizes, TSS enrichment, FRiP (or ataqv) | [QC](qc.qmd) |
+| Peaks with `--shift -100` (or BAMPE) | [Peaks](peaks.qmd) |
+| Normalised / NFR tracks, footprints | [Tracks & footprints](tracks-footprinting.qmd) |
+| Differential accessibility, motifs | [Differential & motifs](differential-motifs.qmd) |
+
+::: {.callout-tip}
+## Exercise
+
+Run ATACpipe on the practice samples with and without `mergeBy`. Compare the
+summit positions of matching peaks between the two runs (see
+[Peaks: Try it](peaks.qmd#try-it)). How far apart are they?
+:::

@@ -47,6 +47,69 @@ book:
     - part: "Related assays"
       chapters:
         - rna-seq/tt-seq.qmd
+    - part: "ChIP-seq, CUT&RUN, CUT&Tag"
+      chapters:
+        - chip-seq/assays.qmd
+        - chip-seq/formats.qmd
+        - chip-seq/pipeline-map.qmd
+        - chip-seq/alignment.qmd
+        - chip-seq/qc.qmd
+        - chip-seq/peak-calling.qmd
+        - chip-seq/cutrun-cuttag.qmd
+        - chip-seq/replicates.qmd
+        - chip-seq/tracks.qmd
+        - chip-seq/annotation.qmd
+        - chip-seq/differential.qmd
+        - chip-seq/running-chippipe.qmd
+        - chip-seq/red-flags.qmd
+    - part: "ATAC-seq"
+      chapters:
+        - atac-seq/assay.qmd
+        - atac-seq/pipeline-map.qmd
+        - atac-seq/alignment.qmd
+        - atac-seq/qc.qmd
+        - atac-seq/peaks.qmd
+        - atac-seq/tracks-footprinting.qmd
+        - atac-seq/differential-motifs.qmd
+        - atac-seq/running-atacpipe.qmd
+        - atac-seq/red-flags.qmd
+    - part: "Hi-C, Micro-C, HiChIP"
+      chapters:
+        - hi-c/assays.qmd
+        - hi-c/formats.qmd
+        - hi-c/pipeline-map.qmd
+        - hi-c/alignment-pairs.qmd
+        - hi-c/dietjuicer.qmd
+        - hi-c/qc.qmd
+        - hi-c/matrices.qmd
+        - hi-c/cooltools.qmd
+        - hi-c/loops.qmd
+        - hi-c/differential.qmd
+        - hi-c/hichip.qmd
+        - hi-c/red-flags.qmd
+    - part: "Single-cell RNA-seq"
+      chapters:
+        - scrna-seq/technology.qmd
+        - scrna-seq/formats.qmd
+        - scrna-seq/pipeline-map.qmd
+        - scrna-seq/cellranger.qmd
+        - scrna-seq/qc.qmd
+        - scrna-seq/clustering.qmd
+        - scrna-seq/integration.qmd
+        - scrna-seq/annotation.qmd
+        - scrna-seq/differential.qmd
+        - scrna-seq/red-flags.qmd
+    - part: "Single-cell ATAC-seq"
+      chapters:
+        - scatac-seq/technology.qmd
+        - scatac-seq/formats.qmd
+        - scatac-seq/pipeline-map.qmd
+        - scatac-seq/cellranger-atac.qmd
+        - scatac-seq/qc.qmd
+        - scatac-seq/signac.qmd
+        - scatac-seq/peaks-genes.qmd
+        - scatac-seq/integration-motifs.qmd
+        - scatac-seq/red-flags.qmd
   appendices:
     - appendix/glossary.qmd
     - appendix/cheatsheet.qmd
@@ -99,3 +162,56 @@ slide-map:
   rna-seq/running-rnapipe.qmd: "05-pipeline-and-r.html#/running"
   rna-seq/into-r.qmd: "05-pipeline-and-r.html#/into-r"
   rna-seq/tt-seq.qmd: "05-pipeline-and-r.html#/tt-seq"
+  chip-seq/assays.qmd: "06-chip-cuttag.html#/assays"
+  chip-seq/formats.qmd: "06-chip-cuttag.html#/formats"
+  chip-seq/pipeline-map.qmd: "06-chip-cuttag.html#/map"
+  chip-seq/alignment.qmd: "06-chip-cuttag.html#/alignment"
+  chip-seq/qc.qmd: "06-chip-cuttag.html#/qc"
+  chip-seq/peak-calling.qmd: "06-chip-cuttag.html#/peak-calling"
+  chip-seq/cutrun-cuttag.qmd: "06-chip-cuttag.html#/cuttag"
+  chip-seq/replicates.qmd: "06-chip-cuttag.html#/replicates"
+  chip-seq/tracks.qmd: "06-chip-cuttag.html#/tracks"
+  chip-seq/annotation.qmd: "06-chip-cuttag.html#/annotation"
+  chip-seq/differential.qmd: "06-chip-cuttag.html#/differential"
+  chip-seq/running-chippipe.qmd: "06-chip-cuttag.html#/chippipe"
+  chip-seq/red-flags.qmd: "06-chip-cuttag.html#/red-flags"
+  atac-seq/assay.qmd: "07-atac.html#/assay"
+  atac-seq/pipeline-map.qmd: "07-atac.html#/map"
+  atac-seq/alignment.qmd: "07-atac.html#/alignment"
+  atac-seq/qc.qmd: "07-atac.html#/qc"
+  atac-seq/peaks.qmd: "07-atac.html#/peaks"
+  atac-seq/tracks-footprinting.qmd: "07-atac.html#/footprinting"
+  atac-seq/differential-motifs.qmd: "07-atac.html#/differential"
+  atac-seq/running-atacpipe.qmd: "07-atac.html#/atacpipe"
+  atac-seq/red-flags.qmd: "07-atac.html#/red-flags"
+  hi-c/assays.qmd: "08-hic.html#/assays"
+  hi-c/formats.qmd: "08-hic.html#/formats"
+  hi-c/pipeline-map.qmd: "08-hic.html#/pipeline-map"
+  hi-c/alignment-pairs.qmd: "08-hic.html#/pipeline-map"
+  hi-c/dietjuicer.qmd: "08-hic.html#/dietjuicer"
+  hi-c/qc.qmd: "08-hic.html#/qc"
+  hi-c/matrices.qmd: "08-hic.html#/matrices"
+  hi-c/cooltools.qmd: "08-hic.html#/cooltools"
+  hi-c/loops.qmd: "08-hic.html#/loops"
+  hi-c/differential.qmd: "08-hic.html#/differential"
+  hi-c/hichip.qmd: "08-hic.html#/hichip"
+  hi-c/red-flags.qmd: "08-hic.html#/red-flags"
+  scrna-seq/technology.qmd: "09-scrna.html#/technology"
+  scrna-seq/formats.qmd: "09-scrna.html#/formats"
+  scrna-seq/pipeline-map.qmd: "09-scrna.html#/map"
+  scrna-seq/cellranger.qmd: "09-scrna.html#/cellranger"
+  scrna-seq/qc.qmd: "09-scrna.html#/qc"
+  scrna-seq/clustering.qmd: "09-scrna.html#/clustering"
+  scrna-seq/integration.qmd: "09-scrna.html#/integration"
+  scrna-seq/annotation.qmd: "09-scrna.html#/annotation"
+  scrna-seq/differential.qmd: "09-scrna.html#/differential"
+  scrna-seq/red-flags.qmd: "09-scrna.html#/red-flags"
+  scatac-seq/technology.qmd: "10-scatac.html#/technology"
+  scatac-seq/formats.qmd: "10-scatac.html#/formats"
+  scatac-seq/pipeline-map.qmd: "10-scatac.html#/map"
+  scatac-seq/cellranger-atac.qmd: "10-scatac.html#/cellranger-atac"
+  scatac-seq/qc.qmd: "10-scatac.html#/qc"
+  scatac-seq/signac.qmd: "10-scatac.html#/signac"
+  scatac-seq/peaks-genes.qmd: "10-scatac.html#/peaks-genes"
+  scatac-seq/integration-motifs.qmd: "10-scatac.html#/integration-motifs"
+  scatac-seq/red-flags.qmd: "10-scatac.html#/red-flags"

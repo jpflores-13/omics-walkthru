@@ -1,0 +1,99 @@
+# ATAC-seq: what it measures {#sec-atac-assay}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how Tn5 transposition reads out chromatin accessibility.
+- Predict the fragment-length pattern and why it has peaks.
+- Plan an ATAC experiment: cell numbers, replicates, depth, and Omni-ATAC.
+
+**Approximate time:** 30 min
+:::
+
+## The idea
+
+DNA wrapped around nucleosomes or covered by proteins is hard to reach. **Tn5
+transposase**, loaded with sequencing adapters, cuts DNA and pastes those
+adapters in a single step ("tagmentation"), but only where it can reach the
+DNA. Fragments with an adapter at each end are amplified and sequenced.
+
+**Where reads pile up = where DNA is accessible**: promoters, enhancers,
+insulators. Unlike ChIP, ATAC doesn't ask about one protein: it maps all
+accessible regions at once.
+
+```
+nucleosome   nucleosome          open region (TF bound)        nucleosome
+  ████          ████        ▼ ▼ ▼   ▼  ▼ ▼  ▼ ▼  ▼  ▼              ████
+──████──────────████────────────────────────────────────────────────████────
+                             Tn5 cuts mostly here
+```
+
+## The fragment-length "fingerprint"
+
+Tn5 cuts **between** nucleosomes and in open regions. So fragment lengths cluster:
+
+| Length | Fragment spans | Called |
+|---|---|---|
+| < 100 bp | Open DNA between two cuts in an accessible region | **Nucleosome-free (NFR)** |
+| ~180–247 bp | One nucleosome | Mono-nucleosome |
+| ~315–473 bp | Two nucleosomes | Di-nucleosome |
+| ~558–615 bp | Three | Tri-nucleosome |
+
+A good library shows a big NFR peak, then a ~10 bp periodicity (the DNA helix
+turn), then nucleosome humps: the **nucleosome ladder**
+([QC](qc.qmd#fragment-size-distribution)).
+
+## Tn5's 9 bp offset
+
+Tn5 binds DNA as a dimer and inserts the two adapters **9 bp apart**, so the
+real cut site is offset from the read ends: **+4 bp** on the + strand and **−5 bp**
+on the − strand. Shifting reads by this (**Tn5 shift**) matters for footprinting
+and base-resolution analysis; for peak calling it hardly matters
+([Alignment](alignment.qmd#tn5-shift)).
+
+## Mitochondria
+
+Mitochondrial DNA has no nucleosomes, so it's extremely accessible. In standard
+ATAC, 20–80 % of reads can come from chrM. **Omni-ATAC** (Corces 2017) added
+detergents and a wash that cut chrM reads to a few percent and lowered
+background. It's now the standard protocol.
+
+## Experimental design
+
+| Choice | Recommendation |
+|---|---|
+| Cells | 50,000 (standard); Omni-ATAC works from 500–50,000; nuclei from frozen tissue OK |
+| Replicates | ≥ 2 biological replicates (ENCODE requires 2) |
+| Depth | ENCODE: ≥ 25 M non-duplicate, non-mitochondrial, properly paired reads (mapped fragments) per replicate; differential analysis benefits from more |
+| Read type | **Paired-end** (fragment length is key QC and analysis information) |
+| Read length | 2 × 50 or 2 × 75 bp is plenty |
+| Controls | No input: ATAC compares to a genome-wide background |
+
+::: {.callout-warning}
+## What to look out for at the design stage
+
+- **Dead cells**: their DNA is degraded and fully accessible → high background,
+  no nucleosome ladder. Use > 90 % viable cells, or nuclei.
+- **Too many cells for the Tn5 amount** (under-tagmentation) → large fragments, low signal.
+- **Too few cells** (over-tagmentation) → very short fragments, more duplicates.
+- **Processing conditions on different days**: batch effects in accessibility
+  are strong. Balance batches across conditions.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does ATAC need no antibody and no input?
+2. A library's fragments are all 50–150 bp with no humps. What may have happened?
+3. Why are so many reads from chrM in classic ATAC?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. It measures accessibility itself, not a specific protein; peaks are compared
+   with the genome-wide (and local) background.
+2. Over-tagmentation or degraded/dead cells: Tn5 cut everywhere, so few
+   nucleosome-protected fragments remain.
+3. Mitochondrial DNA isn't packaged in nucleosomes, so Tn5 reaches it easily.
+:::
+:::

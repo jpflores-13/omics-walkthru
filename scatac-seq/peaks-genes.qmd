@@ -1,0 +1,115 @@
+# Peaks per cluster, gene activity and coverage plots {#sec-scatac-peaks-genes}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Call peaks per cluster with MACS from the fragments file.
+- Compute gene activity scores and read them correctly.
+- Draw pseudobulk coverage tracks for clusters.
+- Link peaks to genes in Multiome data.
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger ATAC"] --> s1["QC"] --> s2["LSI + clusters"] --> s3["Peaks + genes"] --> s4["Labels + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s4 other;
+  class s3 here;
+```
+:::
+
+## Peaks per cluster
+
+Cell Ranger calls peaks on **all cells pooled**, so peaks of rare cell types are
+under-represented. Call peaks per cluster (pseudobulk) and quantify them:
+
+```r
+atac <- readRDS("atac_clustered.rds")
+peaks <- CallPeaks(atac, group.by = "seurat_clusters", macs2.path = Sys.which("macs3"))
+peaks <- keepStandardChromosomes(peaks, pruning.mode = "coarse")
+peaks <- subsetByOverlaps(peaks, ranges = blacklist_hg38_unified, invert = TRUE)
+counts <- FeatureMatrix(fragments = Fragments(atac), features = peaks, cells = colnames(atac))
+atac[["peaks2"]] <- CreateChromatinAssay(counts = counts, fragments = Fragments(atac), annotation = Annotation(atac))
+```
+
+`CallPeaks` writes per-group fragment files and runs MACS on each, then merges.
+(Set `macs2.path` to MACS2 or MACS3; Signac calls it with ATAC-appropriate settings.)
+
+## Gene activity
+
+A rough proxy for expression: count fragments over each gene body + promoter
+(2 kb upstream), per cell.
+
+```r
+gene.activities <- GeneActivity(atac)
+atac[["RNA"]] <- CreateAssayObject(counts = gene.activities)
+atac <- NormalizeData(atac, assay = "RNA", normalization.method = "LogNormalize",
+                      scale.factor = median(atac$nCount_RNA))
+DefaultAssay(atac) <- "RNA"
+FeaturePlot(atac, c("MS4A1", "CD3D", "LYZ", "GNLY", "NKG7", "CD14"), max.cutoff = "q95")
+DefaultAssay(atac) <- "peaks"
+```
+
+Gene activity correlates with expression for many genes but not all (genes with
+distal enhancers, genes primed but not expressed). Use it to **orient and annotate**,
+not as expression.
+
+## Coverage plots
+
+Pseudobulk accessibility of each cluster in a region, with genes and peaks:
+
+```r
+CoveragePlot(atac, region = "CD8A", extend.upstream = 5000, extend.downstream = 5000,
+             group.by = "seurat_clusters")
+```
+
+(With chr22-only fragments, choose a chr22 region, e.g. a gene on chr22 such as
+`"MAPK1"`, `"LIF"` or `"IGLL5"`, or a range like `"chr22-21800000-21900000"`.)
+
+## Linking peaks to genes (Multiome)
+
+With ATAC and RNA measured in the same cells, test which peaks' accessibility
+correlates with a gene's expression across cells:
+
+```r
+## multiome object with assays "ATAC" and "RNA"
+DefaultAssay(obj) <- "ATAC"
+obj <- RegionStats(obj, genome = BSgenome.Hsapiens.UCSC.hg38)
+obj <- LinkPeaks(obj, peak.assay = "ATAC", expression.assay = "RNA", genes.use = c("CD8A", "MS4A1"))
+CoveragePlot(obj, region = "CD8A", features = "CD8A", expression.assay = "RNA", extend.upstream = 50000)
+```
+
+Links are correlations (with GC-matched background), candidate enhancer–gene
+pairs to test, not proof of regulation.
+
+::: {.callout-warning}
+## What to look out for
+
+- **MACS not found** by `CallPeaks`: give `macs2.path`.
+- **Interpreting gene activity as expression**: it's accessibility near a gene.
+- **Coverage tracks of clusters with very different cell numbers**: CoveragePlot
+  normalises by cells and depth, but small clusters are noisy.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why call peaks per cluster?
+2. A gene has high gene activity in a cluster but no RNA. Possible reasons?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Peaks specific to rare cell types are diluted in pooled data and missed.
+2. Chromatin is open (primed) but the gene isn't transcribed; or its activity reflects
+   an overlapping or neighbouring gene's regulatory elements.
+:::
+:::

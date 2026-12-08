@@ -1,0 +1,188 @@
+# Quality control: did the enrichment work? {#sec-chip-qc}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Compute and interpret library complexity (NRF, PBC1, PBC2), strand
+  cross-correlation (NSC, RSC), FRiP and fingerprint plots.
+- Tell a failed IP from a weak one, and both from a good one.
+- Know the ENCODE thresholds, and when not to apply them.
+
+**Approximate time:** 50 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s2,s3,s4,s5,s6,s7 other;
+  class s1 here;
+```
+:::
+
+## The problem it solves
+
+FastQC tells you the **sequencing** worked. It can't tell you whether the
+**antibody** worked: a ChIP with no enrichment produces perfectly good reads.
+ChIP-specific QC asks: *are the reads concentrated in a minority of the genome,
+more than the input?*
+
+| Question | Metric | Tool |
+|---|---|---|
+| Is the library diverse enough? | NRF, PBC1, PBC2; Picard duplication; preseq | ENCODE scripts, Picard, preseq |
+| Are reads enriched anywhere? | Fingerprint (JS distance, elbow) | deepTools `plotFingerprint` |
+| Do the reads cluster at a fragment-length distance? | NSC, RSC | phantompeakqualtools (`run_spp.R`) |
+| What fraction of reads sit in peaks? | **FRiP** | featureCounts / bedtools / deepTools |
+| Do replicates agree? | Correlation, PCA | deepTools `multiBamSummary`, `plotCorrelation`, `plotPCA` |
+
+## Library complexity
+
+From a BAM **before** duplicate removal (MAPQ-filtered):
+
+- **NRF** (non-redundant fraction) = distinct read positions ÷ total reads.
+- **PBC1** = positions with exactly 1 read ÷ distinct positions.
+- **PBC2** = positions with exactly 1 read ÷ positions with exactly 2 reads.
+
+```bash
+## Approximate NRF/PBC from read-1 start positions of a MAPQ-filtered BAM *with* duplicates kept
+## (ENCODE's paired-end version uses both fragment ends; the idea is the same)
+samtools view -f 66 -q 30 sample_filt.bam | awk 'BEGIN{OFS="\t"} {print $3, $4, ($2 % 32 >= 16 ? "-" : "+")}' \
+  | sort | uniq -c \
+  | awk '{t+=$1; d++; if($1==1) m1++; if($1==2) m2++} END{printf "NRF=%.2f PBC1=%.2f PBC2=%.2f\n", d/t, m1/d, (m2>0? m1/m2 : 0)}'
+```
+
+| ENCODE | NRF | PBC1 | PBC2 | Meaning |
+|---|---|---|---|---|
+| Ideal | > 0.9 | > 0.9 | > 10 | No bottleneck |
+| Compliant | 0.8–0.9 | 0.8–0.9 | 3–10 | Mild bottleneck |
+| Acceptable | 0.5–0.8 | 0.5–0.8 | 1–3 | Moderate bottleneck |
+| Concerning | < 0.5 | < 0.5 | < 1 | Severe: most reads are copies |
+
+**preseq** extrapolates how many new unique reads more sequencing would give
+(`preseq lc_extrap -B -P sample_filt.bam -o curve.txt`). A flat curve means
+deeper sequencing is wasted.
+
+## Fingerprint plot
+
+```bash
+plotFingerprint -b K562_CTCF_ChIP_rep1_nodups.bam K562_CTCF_input_rep1_nodups.bam \
+  --labels CTCF input --extendReads --skipZeros -p 4 \
+  --plotFile fingerprint.png --outQualityMetrics fingerprint_metrics.txt
+```
+
+It sorts the genome into bins by coverage and plots the cumulative share of reads.
+
+```
+1.0 ┤                          ╭─ input (diagonal: reads everywhere)
+    │                     ╭───╯
+    │                ╭───╯     ╭ good ChIP: flat, then a steep rise at the end
+    │           ╭───╯         │  (most reads in a few bins)
+    │      ╭───╯              │
+0.0 ┼─────────────────────────╯
+    0       fraction of bins      1
+```
+
+The **later and steeper** the ChIP's curve rises, the more enriched it is. A ChIP
+curve that sits on top of the input means **no enrichment**. Broad marks rise
+more gradually than TFs. `--outQualityMetrics` reports the **JS distance** (how
+different from the input) and "elbow point" numbers.
+
+## Strand cross-correlation (NSC, RSC)
+
+Reads from the two ends of a fragment fall on opposite strands, offset by the
+fragment length. Shift the + strand coverage toward the − strand and correlate
+them at each shift:
+
+- a peak at the **fragment length** (e.g. 200 bp) = real enrichment;
+- a "**phantom**" peak at the **read length** = mappability artefact, present
+  even in input.
+
+```bash
+run_spp.R -c=sample_nodups.bam -savp=crosscorr.pdf -out=crosscorr.txt
+```
+
+| Metric | Formula (roughly) | ENCODE guide |
+|---|---|---|
+| NSC | max correlation ÷ background | > 1.05 |
+| RSC | (fragment peak − background) ÷ (phantom peak − background) | > 0.8; ideally > 1 |
+
+Low NSC/RSC with high FRiP is possible for broad marks, so use NSC/RSC mostly
+for TFs. Cross-correlation is not meaningful for CUT&Tag.
+
+## FRiP: fraction of reads in peaks
+
+```bash
+## reads in peaks / total reads
+total=$(samtools view -c -F 260 K562_CTCF_ChIP_rep1_nodups.bam)
+inpk=$(bedtools intersect -u -a K562_CTCF_ChIP_rep1_nodups.bam -b K562_CTCF_ChIP_rep1_peaks.narrowPeak | samtools view -c -)
+echo "FRiP = $(echo "scale=3; $inpk / $total" | bc)"
+```
+
+| Data | FRiP to expect |
+|---|---|
+| ChIP-seq TF | > 1 % (ENCODE minimum); good CTCF often 10–40 % |
+| ChIP-seq histone (narrow) | 10–50 % |
+| CUT&RUN / CUT&Tag | Often 20–80 % |
+
+FRiP depends on the peak caller and threshold, so compare FRiP only between
+samples processed the same way.
+
+## Replicates agree?
+
+```bash
+multiBamSummary bins -b *_nodups.bam --smartLabels -bs 5000 -p 4 -o bins.npz
+plotCorrelation -in bins.npz -c spearman -p heatmap --skipZeros --plotNumbers -o corr.png
+plotPCA -in bins.npz -o pca.png
+```
+
+Replicates should cluster together, ChIPs away from inputs, and conditions
+should separate if the biology differs.
+
+## Try it
+
+```bash
+cd $WALK/work_chip
+plotFingerprint -b K562_CTCF_ChIP_rep1_nodups.bam K562_CTCF_input_rep1_nodups.bam \
+  K562_H3K4me3_CUTTag_nodups.bam --labels CTCF input H3K4me3 --skipZeros -p 4 \
+  --plotFile fingerprint.png --outQualityMetrics fp.txt
+column -t fp.txt | cut -c1-120
+```
+
+(FRiP needs peaks: come back after [Peak calling](peak-calling.qmd).)
+
+::: {.callout-warning}
+## Red flags
+
+| You see | It probably means |
+|---|---|
+| ChIP fingerprint ≈ input | Antibody didn't enrich; don't call peaks and publish |
+| NSC ≈ 1, RSC < 0.5 (TF) | Weak or failed IP |
+| Phantom peak > fragment peak | Mostly background; check FRiP |
+| PBC1 < 0.5 | Low input DNA; deep sequencing won't help |
+| FRiP of the **input** > 5 % | Peaks are artefacts (open chromatin, amplifications): you need the control in peak calling |
+| One replicate far from the other in PCA | Failed replicate, or a sample swap |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why can't FastQC tell you a ChIP failed?
+2. A TF ChIP has RSC 0.4 and FRiP 0.3 %. Verdict?
+3. Why compute complexity **before** removing duplicates?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. FastQC only looks at read quality and composition; reads from an unenriched
+   ChIP look just as good.
+2. Failed or very weak: both metrics are below ENCODE's minimum.
+3. Complexity is measured *by* how many duplicates there are; after removing them,
+   every position appears once and NRF/PBC would look perfect.
+:::
+:::

@@ -1,0 +1,33 @@
+# What to look out for: an scATAC checklist {#sec-scatac-red-flags}
+
+## Design and nuclei
+
+- [ ] Intact nuclei, gentle lysis; low mitochondrial fraction ([Technology](technology.qmd))
+- [ ] ≥ 25,000 read pairs per nucleus planned
+- [ ] Biological replicates for condition comparisons
+- [ ] Multiome if accessibility must be linked to expression in the same cells
+
+## Cell Ranger ATAC
+
+| Check | Good | Red flag | Where |
+|---|---|---|---|
+| TSS enrichment | > 5–7 | < 4 | [Cell Ranger ATAC](cellranger-atac.qmd#the-web-summary) |
+| Fraction of fragments in cells | > 40–60 % | Low | [Cell Ranger ATAC](cellranger-atac.qmd#the-web-summary) |
+| Fragment length plot | NFR + nucleosome peaks | No structure | [Cell Ranger ATAC](cellranger-atac.qmd) |
+| Median fragments per cell | > 5,000 | < 2,000 | [Cell Ranger ATAC](cellranger-atac.qmd) |
+
+## QC in Signac
+
+- [ ] TSS enrichment, nucleosome signal, FRiP and blacklist ratio inspected per sample ([QC](qc.qmd))
+- [ ] Thresholds from the distributions, not copied blindly
+- [ ] Doublets removed (scDblFinder / AMULET)
+
+## Analysis
+
+- [ ] LSI component 1 checked with `DepthCor` and excluded ([LSI](signac.qmd))
+- [ ] No cluster defined by depth or quality
+- [ ] Peaks re-called per cluster; blacklist removed ([Peaks and genes](peaks-genes.qmd))
+- [ ] Gene activity used for orientation, not as expression
+- [ ] Label-transfer confidence checked; reference matches the tissue ([Integration](integration-motifs.qmd))
+- [ ] Differential tests include depth (`latent.vars`), or pseudobulk with replicates for conditions
+- [ ] Motif results read at the family level; background GC-matched

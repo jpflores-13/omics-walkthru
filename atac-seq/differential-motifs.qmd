@@ -1,0 +1,146 @@
+# Differential accessibility and motifs {#sec-atac-differential}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Build a consensus peak set and count matrix, and test for differential accessibility with DESeq2.
+- Find which TF motifs explain accessibility changes, with HOMER and chromVAR.
+- Recognise normalisation pitfalls specific to ATAC.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["Peaks"] --> s3["Tracks + footprints"] --> s4["Differential + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3 other;
+  class s4 here;
+```
+:::
+
+## Differential accessibility
+
+The logic is the same as differential binding ([ChIP](../chip-seq/differential.qmd)):
+consensus regions → counts per sample → DESeq2.
+
+```bash
+## consensus: summits of each sample's peaks, ±250 bp, merged
+cat peaks/*_centred_summits.bed | awk 'BEGIN{OFS="\t"} {print $1, ($2>250?$2-250:0), $3+250}' \
+  | sort -k1,1 -k2,2n | bedtools merge > consensus.bed
+## counts: fragments (or reads) per region per sample
+bedtools multicov -bams cond*_final.bam -bed consensus.bed > counts.tsv
+```
+
+(With bagPipes, `output/peaks/{runName}_peakCounts.tsv` is this table.)
+
+```r
+library(DESeq2)
+cts <- read.delim("counts.tsv", header = FALSE)
+m <- as.matrix(cts[, -(1:3)]); rownames(m) <- paste0(cts$V1, ":", cts$V2, "-", cts$V3)
+colnames(m) <- c("ctrl_1", "ctrl_2", "treat_1", "treat_2")
+cd <- data.frame(row.names = colnames(m), condition = factor(c("ctrl","ctrl","treat","treat")))
+dds <- DESeqDataSetFromMatrix(m, cd, ~ condition)
+dds <- dds[rowSums(counts(dds) >= 10) >= 2, ]
+dds <- DESeq(dds)
+res <- results(dds, alpha = 0.05); summary(res)
+plotPCA(vst(dds), intgroup = "condition")
+```
+
+::: {.callout-important}
+## ATAC normalisation pitfalls
+
+- **FRiP differences**: if one sample has higher FRiP (better library), it has more
+  reads in *every* peak. DESeq2's median-of-ratios on peak counts handles this,
+  but normalising by total reads would call thousands of "more accessible" peaks.
+- **TSS-enrichment / quality differences** that track condition can look like biology.
+  Check QC per sample, and consider covariates.
+- **Global chromatin changes** (e.g. HDAC inhibitors) violate "most regions don't
+  change"; consider spike-ins or normalising to a background set (e.g. bins
+  outside peaks, as csaw does).
+:::
+
+## Motifs: which TFs drive the changes?
+
+### HOMER on differential regions
+
+```bash
+## regions more accessible after treatment vs all consensus peaks as background
+findMotifsGenome.pl up_regions.bed hg38 homer_up -size 200 -bg consensus.bed -p 8
+```
+
+Using the **consensus peaks as background** asks "what's special about the
+regions that changed", not "what's in open chromatin" (which would always return
+AP-1, CTCF, etc.).
+
+### chromVAR
+
+chromVAR scores, for each sample (or cell), how accessible the peaks with a
+given motif are compared with GC- and accessibility-matched background peaks:
+a **motif deviation**. It summarises thousands of peaks into one number per TF.
+
+```r
+library(chromVAR); library(motifmatchr); library(JASPAR2020); library(TFBSTools)
+library(SummarizedExperiment); library(BSgenome.Hsapiens.UCSC.hg38)
+peaks <- GenomicRanges::GRanges(cts$V1, IRanges::IRanges(cts$V2 + 1, cts$V3))
+se <- SummarizedExperiment(assays = list(counts = m), rowRanges = peaks, colData = cd)
+se <- addGCBias(se, genome = BSgenome.Hsapiens.UCSC.hg38)
+motifs <- getMatrixSet(JASPAR2020, list(species = 9606, collection = "CORE"))
+ix <- matchMotifs(motifs, se, genome = BSgenome.Hsapiens.UCSC.hg38)
+dev <- computeDeviations(object = se, annotations = ix)
+head(sort(computeVariability(dev)$variability, decreasing = TRUE))   # most variable motifs
+```
+
+chromVAR is most powerful with many samples or single cells
+([scATAC](../scatac-seq/integration-motifs.qmd)); with 2 vs 2 bulk samples, treat it
+as exploratory.
+
+## Try it
+
+With only one condition in the practice data, test the **replicate** agreement instead:
+
+```bash
+cd $WALK/work_atac
+cat peaks/GM12878_ATAC_rep*_centred_summits.bed | awk 'BEGIN{OFS="\t"} {print $1, ($2>250?$2-250:0), $3+250}' \
+  | sort -k1,1 -k2,2n | bedtools merge > consensus.bed
+bedtools multicov -bams GM12878_ATAC_rep1_final.bam GM12878_ATAC_rep2_final.bam -bed consensus.bed > counts.tsv
+awk '{print $4"\t"$5}' counts.tsv | head
+findMotifsGenome.pl consensus.bed hg38 homer_open -size given -p 4 -nomotif
+head -6 homer_open/knownResults.txt | cut -f1,3
+```
+
+Which motifs top the list for open chromatin in B cells (GM12878)? (Expect CTCF,
+PU.1/SPI1, EBF, IRF, AP-1 family.)
+
+::: {.callout-warning}
+## What to look out for
+
+- **Background choice** decides what motif results mean: genome vs. open chromatin.
+- **CTCF and AP-1 everywhere**: they're in all open chromatin; that's not a finding
+  unless they're enriched over an open-chromatin background.
+- **chromVAR on two samples**: variability statistics need many samples.
+- **Batch-confounded designs** (all controls day 1, all treated day 2): ATAC batch
+  effects can dominate.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why use consensus peaks as HOMER's background for differential regions?
+2. One sample has FRiP 0.4, another 0.2. What happens if you normalise by total reads?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. To find motifs that distinguish the changed regions from other accessible
+   regions, rather than motifs common to all open chromatin.
+2. The FRiP-0.4 sample has about twice the reads in every peak, so most peaks look
+   "more accessible" in it: a quality difference reported as biology.
+:::
+:::

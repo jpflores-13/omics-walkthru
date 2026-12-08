@@ -1,0 +1,37 @@
+# slitherFlow spec for the scATAC-seq module. Render: slitherflow render img/subway/scatac_subway.yaml -o img/scatac_subway.svg
+title: "Single-cell ATAC-seq"
+subtitle: "omics-walkthru module  ·  Cell Ranger ATAC on the cluster, Signac in R"
+input: {label: "Input", sublabel: "10x ATAC", file: "FASTQ"}
+trunk:
+  stations:
+    - {name: "Barcodes", tool: "Cell Ranger ATAC"}
+    - {name: "Alignment", tool: "BWA-MEM based"}
+    - name: "Fragments"
+      tool: "cellranger-atac count"
+      outputs: [{file: "TSV.GZ", label: "fragments + peak matrix"}]
+  lines: [qc]
+lines:
+  qc:
+    name: "Quality control"
+    color: "#CC79A7"
+    row: -1
+    stations:
+      - {name: "Cell QC", tool: "TSS, nucleosome, FRiP"}
+      - {name: "Doublets", tool: "scDblFinder / AMULET"}
+  analysis:
+    name: "Signac analysis"
+    color: "#0072B2"
+    row: 0
+    from: {line: qc, station: "Doublets"}
+    to: terminus
+    stations:
+      - {name: "TF-IDF + LSI", tool: "RunTFIDF, RunSVD"}
+      - {name: "Clusters + UMAP", tool: "LSI dims 2+"}
+      - {name: "Peaks per cluster", tool: "CallPeaks (MACS)"}
+      - {name: "Gene activity", tool: "GeneActivity"}
+      - {name: "Label transfer", tool: "from scRNA-seq"}
+      - {name: "Motifs", tool: "chromVAR, FindMotifs"}
+terminus: {name: "Results", sublabel: "cell types, accessible sites, TFs", row: 0, file: "RDS"}
+footnote: >-
+  Multiome (RNA + ATAC in the same nuclei): cellranger-arc, then LinkPeaks to connect peaks to genes.
+style: {spacing: 160, branch_spacing: 140, row_height: 110}

@@ -1,0 +1,156 @@
+# Processing Hi-C with dietJuicer {#sec-dietjuicer}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Follow every rule of dietJuicer's Core workflow and know what it produces.
+- Fill in dietJuicer's samplesheet and config (`groupBy`, restriction site, ligation motif).
+- Combine libraries into a "mega" map with dietJuicerMerge.
+
+**Approximate time:** 50 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s2,s3,s4,s5,s6,s7 other;
+  class s1 here;
+```
+:::
+
+[dietJuicer](https://github.com/PhanstielLab/dietJuicer) is the Phanstiel lab's
+Snakemake version of the Aiden lab's Juicer pipeline: the same steps and scripts,
+split into cluster jobs that restart where they stopped.
+
+## Two stages, three workflows
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  subgraph CORE["dietJuicerCore.sh"]
+    S["splitFASTQ<br/>chunks of 50 M reads"] --> A["alignFASTQ<br/>per chunk, then merge"]
+  end
+  subgraph MERGE["dietJuicerMerge.sh"]
+    B["buildHIC<br/>combine libraries"]
+  end
+  A --> O1[("per-library<br/>merged_nodups, inter, .hic")]
+  O1 --> B --> O2[("mega map<br/>merged_nodups, inter, .hic")]
+```
+
+## The alignFASTQ rules
+
+| Rule | Runs | Does |
+|---|---|---|
+| `countLigations` | `scripts/countLigations.sh` | Counts reads containing the **ligation motif** (`GATCGATC` for MboI); a quick estimate of ligation efficiency |
+| `align` | `bwa mem -SP5M -t 8` | Aligns each chunk (8 cores, 16 GB/core) → SAM |
+| `chimera` | `gawk -f chimeric_blacklist.awk` | Classifies reads: normal pairs, chimeric (junction-spanning), **collisions** (> 2 alignments; ambiguous), unmapped, MAPQ 0, unpaired. Writes `_norm.txt` (valid pairs) and a `.res.txt` tally |
+| `fragment` | `fragment.pl` (or awk if `site: none`) | Adds the **restriction fragment** index for each side |
+| `sort` | `sort -k2,2d -k6,6d -k4,4n -k8,8n -k1,1n -k5,5n -k3,3n` | Sorts each chunk by chr1, chr2, frag1, frag2, strands, pos1 |
+| `mergedSort` | `sort -m` | Merges sorted chunks |
+| `dedup` | `dups.awk` | Removes duplicates (same chromosomes, strands, positions within 4 bp), and optical duplicates → `merged_nodups`, `dups`, `opt_dups` |
+| `inter` / `inter30` | `stats_sub.awk`, `juicer_tools LibraryComplexity`, `statistics.pl -q 1` / `-q 30` | QC statistics at MAPQ ≥ 1 and ≥ 30 → `inter.txt`, `inter_30.txt`, `_hists.m` |
+| `hic` / `hic30` | `juicer_tools pre -n -s inter.txt -g hists.m -q 1` (or `-q 30`) | Builds `.hic` **without** normalisation, at MAPQ ≥ 1 and ≥ 30 |
+| `norm` / `norm30` | `juicer_tools addNorm` | Adds normalisation vectors to each `.hic` |
+| `compress` | `pigz` | Gzips `merged_nodups` |
+
+`juicer_tools pre` options used: `-n` skip normalisation (done by `addNorm`), `-s`
+statistics file shown in Juicebox, `-g` histograms file, `-q` minimum MAPQ for
+contacts. Other useful `pre` options: `-r 5000,10000,...` choose resolutions;
+`-k KR,SCALE` choose normalisations.
+
+::: {.callout-important}
+## `inter.hic` or `inter_30.hic`?
+
+`_inter.hic` keeps contacts with MAPQ ≥ 1 (more contacts, some from repeats);
+`_inter_30.hic` keeps only MAPQ ≥ 30 (fewer, more reliable). **Use `inter_30`**
+for loops, compartments and most analyses; `inter` mainly for coverage of repetitive regions.
+:::
+
+## Setting it up
+
+Samplesheet: one row per FASTQ pair, plus metadata columns. Rows that share the
+`groupBy` columns are processed **together** as one library (e.g. sequencing
+replicates of the same library).
+
+```yaml
+samplesheet: 'samplesheet.txt'
+groupBy: ['Project', 'Cell_Type', 'Genotype', 'Time', 'Bio_Rep', 'Tech_Rep']
+fasta: '/path/to/bwa/index/hg38.fa'            # BWA index prefix (its FASTA)
+chromSizes: '/path/to/hg38_chromSizes.txt'
+site: "MboI"                                   # or 'none' (Micro-C, some Arima runs)
+site_file: 'restriction_sites/hg38_MboI.txt'   # chromosome names must match the BWA index
+ligation: "GATCGATC"                           # MboI/DpnII: GATCGATC; HindIII: AAGCTAGCTT; Arima: see kit docs
+splitsize: 200000000                           # lines per chunk (= 50 M reads)
+javaMem: "250880"                              # MB of RAM for juicer_tools pre/addNorm
+mapq0_reads_included: 0
+```
+
+| Key | Check |
+|---|---|
+| `groupBy` | Columns must exist. Don't include `Seq_Rep` if sequencing reruns should be one library |
+| `site`, `site_file`, `ligation` | Must match the **enzyme** used in the lab |
+| `fasta` | Same build and chromosome names as `chromSizes` and `site_file` |
+| `javaMem` | `pre`/`addNorm` are memory-hungry for deep libraries (the default asks 260 GB/job in `cluster.yaml`) |
+
+```bash
+sbatch dietJuicerCore.sh            # per library
+## after all libraries finish: list their merged_nodups / inter / inter30 paths in a samplesheet
+sbatch dietJuicerMerge.sh           # mega map per groupBy (e.g. ['Project','Cell_Type','Genotype'])
+Rscript ./scripts/juicerSummary.R   # one table of all inter_30.txt files
+```
+
+## Outputs
+
+```
+output/{group}/
+├── {group}_dedup_merged_nodups.txt.gz
+├── {group}_inter.txt, _inter_hists.m          # stats, MAPQ >= 1
+├── {group}_inter_30.txt, _inter_30_hists.m    # stats, MAPQ >= 30
+├── {group}_inter.hic                          # MAPQ >= 1, normalised
+├── {group}_inter_30.hic                       # MAPQ >= 30, normalised  <- use this
+├── logs/, benchmarks/
+```
+
+## If it fails
+
+Like bagPipes: read `dietJuicerCore-<jobid>.out`, then `output/logs_slurm/` and
+`output/{group}/logs/`; fix resources in `config/cluster.yaml`; `./unlock.sh alignFASTQ`;
+`sbatch dietJuicerCore.sh` again. If it failed during **splitting**, start over in a
+new folder.
+
+::: {.callout-warning}
+## What to look out for
+
+- **Wrong enzyme settings**: the fragment-based QC (and `.hic` fragment resolutions)
+  will be nonsense; ligation-motif counts near 0.
+- **Merging libraries of very different quality** into a mega map: check each
+  library's `inter_30.txt` first ([QC](qc.qmd)).
+- **Disk space**: split chunks and SAMs are large; they're deleted on success, not
+  on failure.
+- **Grouping**: rows sharing all `groupBy` values become **one** library. A typo
+  that makes two biological replicates share values merges them silently.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. What's the difference between `_inter.hic` and `_inter_30.hic`?
+2. Your library was made with HindIII. Which three config keys change?
+3. Why does dietJuicer split FASTQs into chunks?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The minimum mapping quality of contacts: ≥ 1 vs ≥ 30.
+2. `site`, `site_file` and `ligation`.
+3. So alignment and early steps run as many parallel jobs, and a failure only
+   reruns one chunk.
+:::
+:::

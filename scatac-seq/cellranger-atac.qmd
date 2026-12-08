@@ -1,0 +1,92 @@
+# From FASTQ to fragments: Cell Ranger ATAC {#sec-cellranger-atac}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Run `cellranger-atac count` (and know `cellranger-arc` for Multiome).
+- Know what it does inside and read its web summary.
+
+**Approximate time:** 30 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger ATAC"] --> s1["QC"] --> s2["LSI + clusters"] --> s3["Peaks + genes"] --> s4["Labels + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s1,s2,s3,s4 other;
+  class s0 here;
+```
+:::
+
+## What it does
+
+1. **Barcodes** from R2 corrected against the whitelist.
+2. **Trim** adapters, **align** R1 + R3 to the genome (BWA-MEM-based).
+3. **Filter**: MAPQ ≥ 30, proper pairs, not chrM; **deduplicate** per barcode;
+   Tn5-shift fragment ends → `fragments.tsv.gz`.
+4. **Call cells** from fragments per barcode and signal in peaks.
+5. **Call peaks** on the pooled data; count fragments per peak per cell; QC report.
+
+## The command
+
+```bash
+cellranger-atac count --id=pbmc10k_atac \
+  --reference=/path/to/refdata-cellranger-arc-GRCh38-2024-A \
+  --fastqs=/path/to/fastqs --sample=10k_pbmc_ATACv2 \
+  --localcores=16 --localmem=64
+```
+
+| Argument | Meaning |
+|---|---|
+| `--reference` | 10x ATAC (or ARC) reference: genome, BWA index, gene/TSS annotation, motifs |
+| `--fastqs`, `--sample` | FASTQ folder and name prefix |
+| `--force-cells` | Override the number of cells if automatic calling fails |
+| `--chemistry` | Usually auto-detected |
+| `--localcores`, `--localmem` | Resources |
+
+Multiome (`cellranger-arc count --id=... --reference=... --libraries=libraries.csv`):
+`libraries.csv` lists the ATAC and GEX FASTQ folders. Outputs include both
+matrices with shared barcodes.
+
+## The web summary
+
+| Metric | Meaning | Typical / good |
+|---|---|---|
+| Estimated number of cells | | Near target |
+| Median high-quality fragments per cell | Depth | > 5,000–10,000 |
+| **TSS enrichment score** | Signal-to-noise (same idea as [bulk](../atac-seq/qc.qmd#tss-enrichment)) | > 5–7 |
+| **Fraction of high-quality fragments in cells** | How much of the data is from cells vs. background | > 40–60 % |
+| **Fraction of fragments overlapping peaks / TSSs** | FRiP-like | > 25–40 % |
+| Fragment length plot | Nucleosome ladder | Clear NFR and mono-nucleosome peaks |
+| Sequencing saturation / duplication | | Deeper sequencing pays off until high |
+| Barcode plot (fragments vs fraction in peaks) | Cells separate from background | Two clear clouds |
+
+::: {.callout-warning}
+## What to look out for
+
+- **Low TSS enrichment** (< 4): damaged nuclei, over-lysis.
+- **Low fraction in cells**: lots of free-floating DNA (debris, lysed nuclei).
+- **Fragment ladder missing**: over-tagmentation or degraded chromatin.
+- **High mitochondrial fraction** in `singlecell.csv`: cytoplasmic contamination.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Does `fragments.tsv.gz` need Tn5 shifting?
+2. What two plots in the web summary best show cell quality?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. No: Cell Ranger ATAC already adjusted fragment ends.
+2. The TSS enrichment profile and the fragment-length distribution (and the
+   barcode plot separating cells from background).
+:::
+:::

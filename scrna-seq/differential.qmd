@@ -1,0 +1,113 @@
+# Comparing conditions: pseudobulk differential expression and composition {#sec-sc-differential}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain why cells are not independent replicates.
+- Run pseudobulk differential expression per cell type with DESeq2.
+- Test changes in cell-type proportions.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger"] --> s1["QC"] --> s2["Clustering"] --> s3["Integration"] --> s4["Annotation"] --> s5["Pseudobulk DE"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4 other;
+  class s5 here;
+```
+:::
+
+## Cells are not replicates
+
+Testing treated vs control **cells** (e.g. `FindMarkers(seu, ident.1 = "treat", ident.2 = "ctrl")`
+on all cells) treats 5,000 cells from one mouse as 5,000 independent samples.
+Cells from the same individual are correlated, so p-values become absurdly small
+and false positives explode (Squair et al. 2021). The **replicate is the animal /
+donor / culture**, as in bulk RNA-seq.
+
+**Pseudobulk**: for each cell type, sum counts over the cells of each sample, then
+run bulk DESeq2 with samples as replicates.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["cells × genes<br/>(per sample, per type)"] --> B["sum counts per<br/>sample + cell type"] --> C["genes × samples<br/>per cell type"] --> D["DESeq2<br/>~ condition"]
+```
+
+## Pseudobulk with Seurat + DESeq2
+
+```r
+library(Seurat); library(DESeq2)
+## metadata needed per cell: sample (e.g. ctrl_1 ... treat_3), condition, celltype
+pb <- AggregateExpression(seu, assays = "RNA", group.by = c("celltype", "sample"),
+                          return.seurat = FALSE)$RNA          # genes x (celltype_sample)
+## one cell type at a time
+ct <- "CD14 Mono"
+cols <- grep(paste0("^", gsub(" ", "-", ct), "_"), colnames(pb), value = TRUE)
+m <- round(as.matrix(pb[, cols]))
+info <- data.frame(row.names = cols, sample = sub("^[^_]+_", "", cols))
+info$condition <- factor(ifelse(grepl("^ctrl", info$sample), "ctrl", "treat"), levels = c("ctrl", "treat"))
+dds <- DESeqDataSetFromMatrix(m, info, ~ condition)
+dds <- dds[rowSums(counts(dds) >= 10) >= 2, ]
+dds <- DESeq(dds)
+res <- results(dds, alpha = 0.05); summary(res)
+```
+
+(`AggregateExpression` replaces spaces in group names with `-`, hence the `gsub`.
+Check `colnames(pb)` to see the exact names.) Requirements: enough cells of the type
+in every sample (say ≥ 10–20), and ≥ 2–3 samples per condition. **muscat** and
+**edgeR** offer the same approach with more options.
+
+## Did cell-type proportions change?
+
+Proportions are **compositional** (they sum to 1), so if one type expands, others
+shrink. Test per-sample proportions, not cell counts pooled across samples:
+
+```r
+props <- prop.table(table(seu$sample, seu$celltype), margin = 1)
+props
+## speckle::propeller(clusters = seu$celltype, sample = seu$sample, group = seu$condition)
+```
+
+Tools: **propeller** (speckle), **sccomp**, **scCODA** (Python), **miloR**
+(neighbourhood-level differential abundance without fixed clusters).
+
+## Within-cluster tests still have uses
+
+`FindMarkers` between clusters (markers) or between conditions **within one
+sample design that has no replicates** (exploratory only) is fine if you don't treat
+the p-values as population-level evidence.
+
+::: {.callout-warning}
+## What to look out for
+
+- **Thousands of "significant" genes** from a cell-level test: pseudoreplication.
+- **One sample per condition**: no valid differential test, whatever the cell count.
+- **Cell types missing from some samples**: pseudobulk for that type is unbalanced.
+- **Comparing proportions without replicates**, or treating them as independent.
+- **Ambient RNA** creating fake DE: genes from an abundant, changed cell type leaking
+  into all others. Correct ambient RNA first ([QC](qc.qmd)).
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. You have 1 control and 1 treated mouse, 8,000 cells each. How many replicates?
+2. Why sum counts instead of averaging normalised values?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. One per condition: no valid statistical test between conditions.
+2. DESeq2 models raw counts; summing gives count data with proper mean–variance
+   behaviour, and DESeq2 normalises itself.
+:::
+:::

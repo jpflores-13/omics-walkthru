@@ -1,0 +1,51 @@
+# slitherFlow spec for the Hi-C / Micro-C / HiChIP module. Render: slitherflow render img/subway/hic_subway.yaml -o img/hic_subway.svg
+title: "Hi-C · Micro-C · HiChIP"
+subtitle: "omics-walkthru module  ·  Juicer route (dietJuicer) and pairtools route (MicroCPipe)"
+input: {label: "Input", sublabel: "Paired-end", file: "FASTQ"}
+trunk:
+  stations:
+    - {name: "Split", tool: "split (dietJuicer)"}
+    - {name: "Alignment", tool: "bwa mem -SP5M / -5SP"}
+  lines: [juicer, pairs]
+lines:
+  juicer:
+    name: "Juicer route (dietJuicer)"
+    color: "#0072B2"
+    row: -1
+    stations:
+      - {name: "Chimeras", tool: "chimeric_blacklist.awk"}
+      - {name: "Fragments", tool: "fragment.pl"}
+      - {name: "Sort + dedup", tool: "sort, dups.awk"}
+      - name: "Stats"
+        tool: "statistics.pl"
+        outputs: [{file: "TXT", label: "inter_30.txt"}]
+      - name: ".hic"
+        tool: "juicer_tools pre, addNorm"
+        outputs: [{file: "HIC", label: "MAPQ 1 and 30", dy: -90}]
+  pairs:
+    name: "pairtools route (MicroCPipe)"
+    color: "#009E73"
+    row: 1
+    stations:
+      - {name: "Parse", tool: "pairtools parse"}
+      - {name: "Dedup", tool: "pairtools sort, dedup"}
+      - {name: "Cooler", tool: "cooler cload"}
+      - name: ".mcool"
+        tool: "cooler zoomify --balance"
+        outputs: [{file: "MCOOL", label: "Balanced", dy: 112}]
+  analysis:
+    name: "Analysis"
+    color: "#E69F00"
+    row: 0
+    from: {line: pairs, station: ".mcool"}
+    to: terminus
+    stations:
+      - {name: "P(s), compartments", tool: "cooltools", optional: true}
+      - {name: "Insulation", tool: "cooltools", optional: true}
+      - {name: "Loops", tool: "HiCCUPS, SIP, Mustache", optional: true}
+      - {name: "Differential", tool: "mariner, dcHiC", optional: true}
+terminus: {name: "Biology", sublabel: "compartments, TADs, loops", row: 0, file: "BEDPE"}
+footnote: >-
+  Both routes start from the same alignment logic; .hic and .mcool convert into each other (hic2cool, juicer_tools pre).
+  Dashed = analyses taught in the module (cooltools, loop callers, differential tools).
+style: {spacing: 200, branch_spacing: 160, row_height: 130}

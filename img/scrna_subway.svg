@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2270 509" width="2270" height="509">
+<rect width="2270" height="509" fill="#ffffff"/>
+<text x="48.0" y="56.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1f2328" text-anchor="start">Single-cell RNA-seq</text>
+<text x="48.0" y="84.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#59636e" text-anchor="start">omics-walkthru module  ·  Cell Ranger on the cluster, Seurat in R</text>
+<path d="M1074.3,160.0 L1168.7,254.4 Q1184.3,270.0 1206.3,270.0 L2046.4,270.0" fill="none" stroke="#0072B2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112.0,270.0 L602.3,270.0 Q624.3,270.0 639.9,254.4 L718.7,175.6 Q734.3,160.0 756.3,160.0 L1074.3,160.0" fill="none" stroke="#CC79A7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="227.0" y="257.0" width="26" height="26.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="240.0" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Barcodes + UMIs</text>
+<text x="240.0" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">Cell Ranger</text>
+<rect x="387.0" y="257.0" width="26" height="26.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="400.0" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Alignment</text>
+<text x="400.0" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">STAR (Cell Ranger)</text>
+<rect x="547.0" y="257.0" width="26" height="26.0" rx="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="560.0" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Count + call cells</text>
+<text x="560.0" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">cellranger count</text>
+<circle cx="794.3" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="794.3" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Ambient RNA</text>
+<text x="794.3" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">SoupX / CellBender</text>
+<circle cx="934.3" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="934.3" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Cell QC</text>
+<text x="934.3" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">nUMI, nGene, % mito</text>
+<circle cx="1074.3" cy="160.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1074.3" y="126.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Doublets</text>
+<text x="1074.3" y="143.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">scDblFinder</text>
+<circle cx="1244.3" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1244.3" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Normalise</text>
+<text x="1244.3" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">LogNormalize / SCTransform</text>
+<circle cx="1384.3" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1384.3" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">PCA</text>
+<text x="1384.3" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">RunPCA</text>
+<circle cx="1524.3" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2" stroke-dasharray="4 3"/>
+<text x="1524.3" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Integration</text>
+<text x="1524.3" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">Harmony / CCA · optional</text>
+<circle cx="1679.4" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1679.4" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Clusters + UMAP</text>
+<text x="1679.4" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">FindClusters, RunUMAP</text>
+<circle cx="1819.4" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1819.4" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Annotation</text>
+<text x="1819.4" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">markers, SingleR</text>
+<circle cx="1959.4" cy="270.0" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="1959.4" y="306.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Pseudobulk DE</text>
+<text x="1959.4" y="323.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">DESeq2</text>
+<rect x="2042.4" y="239.0" width="34" height="62.0" rx="17.0" fill="#ffffff" stroke="#1f2328" stroke-width="3.2"/>
+<text x="2089.4" y="266.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328" text-anchor="start">Results</text>
+<text x="2089.4" y="285.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">cell types, DE genes</text>
+<path d="M47.0,241.0 H80.0 L93.0,254.0 V299.0 H47.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M80.0,241.0 V254.0 H93.0" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="42.0" y="268.0" width="56.0" height="18" rx="3" fill="#57606a"/>
+<text x="70.0" y="282.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">FASTQ</text>
+<text x="70.0" y="212.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Input</text>
+<text x="70.0" y="228.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="middle">10x 3' library</text>
+<path d="M549.7,260.5 L512.0,225.8" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M462.0,172.0 H495.0 L508.0,185.0 V230.0 H462.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M495.0,172.0 V185.0 H508.0" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="457.0" y="199.0" width="56.0" height="18" rx="3" fill="#CC79A7"/>
+<text x="485.0" y="213.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">MTX</text>
+<text x="451.0" y="205.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="end">Feature-barcode</text>
+<text x="451.0" y="221.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="end">matrix</text>
+<path d="M2082.5,296.3 L2106.4,323.4" fill="none" stroke="#8c959f" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>
+<path d="M2110.4,325.0 H2143.4 L2156.4,338.0 V383.0 H2110.4 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M2143.4,325.0 V338.0 H2156.4" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="2105.4" y="352.0" width="56.0" height="18" rx="3" fill="#0072B2"/>
+<text x="2133.4" y="366.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">RDS</text>
+<line x1="48" y1="409.0" x2="2221.9" y2="409.0" stroke="#d0d7de" stroke-width="1.5"/>
+<line x1="48" y1="445.0" x2="94" y2="445.0" stroke="#CC79A7" stroke-width="7" stroke-linecap="round"/>
+<text x="106.0" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Quality control</text>
+<line x1="247.3" y1="445.0" x2="293.3" y2="445.0" stroke="#0072B2" stroke-width="7" stroke-linecap="round"/>
+<text x="305.3" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Seurat analysis</text>
+<circle cx="456.6" cy="445.0" r="9" fill="#ffffff" stroke="#1f2328" stroke-width="3"/>
+<text x="473.6" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Step</text>
+<circle cx="543.28" cy="445.0" r="9" fill="#ffffff" stroke="#1f2328" stroke-width="3" stroke-dasharray="4 3"/>
+<text x="560.3" y="450.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1f2328" text-anchor="start">Optional step</text>
+<text x="48.0" y="479.0" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Dashed = only when needed (several samples or batches). Alternatives to Cell Ranger: STARsolo, alevin-fry, kallisto|bustools.</text>
+</svg>

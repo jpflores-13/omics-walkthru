@@ -1,0 +1,23 @@
+## Tools for the Hi-C / Micro-C / HiChIP module.
+## conda env create -f envs/hic.yml && conda activate hic
+## Juicer Tools (for .hic files, HiCCUPS, Arrowhead) is a Java .jar: see the module's practice setup.
+name: hic
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.11
+  - bwa
+  - samtools
+  - pairtools
+  - cooler
+  - cooltools
+  - hic2cool
+  - chromosight
+  - hicexplorer
+  - openjdk=17
+  - jupyterlab
+  - matplotlib
+  - seaborn
+  - bioframe
+  - pip
+  - pip:
+      - mustache-hic

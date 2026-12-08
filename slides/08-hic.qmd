@@ -1,0 +1,125 @@
+---
+title: "Hi-C, Micro-C and HiChIP"
+subtitle: "omics-walkthru · Module 4"
+author: "JP Flores"
+---
+
+## The map {#map}
+
+![](../img/hic_subway.svg){width=100%}
+
+## Proximity ligation {#assays}
+
+Crosslink → cut → **ligate nearby ends** → pull down junctions → paired-end reads
+
+**Each read pair = one 3D contact.**
+
+| Assay | Cut | Resolution |
+|---|---|---|
+| in situ Hi-C | MboI/DpnII | 1–5 kb |
+| Micro-C | MNase | ~nucleosome |
+| HiChIP | enzyme + ChIP | protein-anchored |
+
+## What needs how much {#features}
+
+| Feature | Bin | Contacts (human) |
+|---|---|---|
+| Compartments | 50–250 kb | ~100 M |
+| TADs / insulation | 10–50 kb | 200–500 M |
+| **Loops** | 1–10 kb | **0.5–2 B** |
+
+## Two file families {#formats}
+
+| Juicer | 4DN / open2c |
+|---|---|
+| `merged_nodups.txt` (16 columns) | `.pairs` (`UU`, `DD`, `WW` types) |
+| `.hic` (KR, VC, SCALE) | `.cool` / `.mcool` (ICE `weight`) |
+| Juicebox, HiCCUPS | cooltools, HiGlass |
+
+`hic2cool convert x.hic x.mcool -r 0`
+
+## Two routes {#pipeline-map}
+
+```bash
+bwa mem -SP5M ...                 # Juicer / dietJuicer
+bwa mem -5SP -T0 ... | pairtools parse --min-mapq 30 --walks-policy 5unique \
+  | pairtools sort | pairtools dedup | pairtools split --output-pairs x.pairs.gz
+cooler cload pairs -c1 2 -p1 3 -c2 4 -p2 5 sizes:1000 x.pairs.gz x.cool
+cooler zoomify --balance -o x.mcool x.cool
+```
+
+`-S` no mate rescue · `-P` no pairing · `-5` 5' alignment primary
+
+## dietJuicer {#dietjuicer}
+
+split → align → chimera → fragment → sort → dedup → stats → `pre -n` → `addNorm`
+
+```yaml
+site: "MboI"; site_file: 'restriction_sites/hg38_MboI.txt'; ligation: "GATCGATC"
+groupBy: [...]           # rows sharing these = one library
+```
+
+Use **`_inter_30.hic`** (MAPQ ≥ 30)
+
+## QC: `inter_30.txt` {#qc}
+
+| Line | Good |
+|---|---|
+| Hi-C contacts / sequenced | > 50 % |
+| Duplicates (pilot) | < 10 % |
+| Inter-chromosomal | 10–30 % (> 40 % bad) |
+| Long range > 20 kb | ≳ 30–40 % |
+| Library complexity | ≫ planned depth |
+
+## Matrices and normalisation {#matrices}
+
+- Resolution: ≥ 80 % of bins with ≥ 1,000 contacts
+- Balancing: ICE / KR / SCALE (every bin equally visible)
+- **O/E** removes distance decay
+
+Juicebox · HiGlass · **plotgardener**
+
+## cooltools {#cooltools}
+
+```python
+cvd = cooltools.expected_cis(clr, view_df=arms)                 # P(s)
+eigvals, eigvecs = cooltools.eigs_cis(clr, gc, view_df=arms)    # E1 > 0 = A
+ins = cooltools.insulation(clr10, [50_000, 100_000], view_df=arms)
+stack = cooltools.pileup(clr10, sites, view_df=arms, expected_df=cvd, flank=200_000)
+```
+
+Views by **arm** · phase E1 with **GC**
+
+## Loops {#loops}
+
+| Caller | Input | Note |
+|---|---|---|
+| HiCCUPS | `.hic` | donut background; reference method |
+| SIP | `.hic`/`.mcool` | image-based, sensitive |
+| Mustache | both | scale-space; `diff_mustache` |
+| cooltools dots | `.mcool` | HiCCUPS-like |
+
+Validate with **APA** and **convergent CTCF**
+
+## Differential {#differential}
+
+- Match depth; same pipeline and resolution
+- Loops: shared set → counts per replicate (**mariner**) → DESeq2
+- Compartments: **dcHiC** (not a loop caller)
+- Practice: RAD21 loss erases the P(s) shoulder and loops
+
+## HiChIP {#hichip}
+
+- Contacts anchored at ChIP peaks; coverage is **uneven by design**
+- Don't ICE/HiCCUPS naïvely → **FitHiChIP**, hichipper, MAPS
+
+## Red flags {#red-flags}
+
+- Wrong enzyme / ligation settings · `chr1` vs `1`
+- Inter-chromosomal > 40 % · high duplicates at pilot depth
+- Resolution finer than depth allows
+- Loop counts compared between maps of different depth
+
+::: {.book-link}
+[Module chapters](../hi-c/assays.html)
+:::

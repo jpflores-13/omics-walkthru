@@ -1,0 +1,149 @@
+# Differential binding {#sec-chip-differential}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Test which peaks change between conditions, using a count table and DESeq2 or DiffBind.
+- Choose the right normalisation: library size, reads in peaks, or spike-in.
+- Avoid the "count the peaks in each condition" trap.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4,s5,s6 other;
+  class s7 here;
+```
+:::
+
+## The wrong way, and the right way
+
+**Wrong:** call peaks in condition A and B, and report "peaks only in B" as gained.
+Peak calling is a yes/no threshold on noisy data: a peak just below the cutoff in
+A looks "lost" even if its signal barely changed. Depth and FRiP differences
+alone create thousands of "condition-specific" peaks.
+
+**Right:** take one consensus set of regions, **count** reads in every sample, and
+test each region for a change **relative to replicate variability**, just like
+genes in RNA-seq.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  P["peaks of all samples"] --> M["consensus regions<br/>(merge)"] --> C["count reads per<br/>region per sample"] --> N["normalise"] --> T["test (DESeq2 / edgeR)"] --> R["log2FC, padj per region"]
+```
+
+## Starting from bagPipes' count table
+
+```r
+library(DESeq2)
+
+pc <- read.delim("output/peaks/MOMA_THP1_CTCF_peakCounts.tsv", check.names = FALSE)
+pc <- pc[, colnames(pc) != ""]     # the header line ends with a tab: drop the empty, all-NA last column
+counts <- as.matrix(pc[, -(1:3)])
+rownames(counts) <- paste0(pc$chr, ":", pc$start, "-", pc$stop)
+
+coldata <- data.frame(
+  row.names = colnames(counts),
+  condition = factor(c("PMA", "PMA", "PBS", "PBS"), levels = c("PBS", "PMA"))   # match column order!
+)
+dds <- DESeqDataSetFromMatrix(counts, coldata, design = ~ condition)
+dds <- DESeq(dds)
+res <- results(dds, alpha = 0.05)
+summary(res)
+plotMA(res)
+```
+
+The same ideas as RNA-seq ([Into R](../rna-seq/into-r.qmd)). Check the column
+order of the count table before writing `condition`.
+
+## Normalisation choices
+
+| Method | Assumes | Use when |
+|---|---|---|
+| DESeq2 default (median of ratios, on peaks) | Most **peaks** don't change | Typical TF / mark comparisons |
+| Total library size | Most **reads** are background that doesn't change | Global changes in enrichment with similar backgrounds |
+| Reads in all peaks (RiP) | Total signal in peaks is constant | Similar to the default |
+| **Spike-in** | Spike-in added per cell is constant | Global loss/gain of a mark (inhibitors, degrons) |
+
+In DESeq2, set your own factors with `sizeFactors(dds) <- myFactors` before
+`DESeq()`. For spike-in, use factors proportional to spike-in reads.
+
+::: {.callout-important}
+## Global changes need a spike-in
+
+If a treatment removes 80 % of H3K27me3 everywhere, the default normalisation
+assumes nothing changed overall and reports a mix of "ups" and "downs". Only a
+spike-in (or an orthogonal measurement such as Western blot) can reveal a
+global shift.
+:::
+
+## DiffBind
+
+DiffBind wraps the whole flow: consensus peaks, counting, normalisation and
+DESeq2/edgeR.
+
+```r
+library(DiffBind)
+## samples.csv columns: SampleID, Factor, Condition, Replicate, bamReads, ControlID, bamControl, Peaks, PeakCaller
+db <- dba(sampleSheet = "samples.csv")
+db <- dba.count(db, summits = 250)            # re-centre on summits, ±250 bp
+db <- dba.normalize(db)                       # default: library size
+db <- dba.contrast(db, design = "~Condition")
+db <- dba.analyze(db)
+dba.report(db, th = 0.05)
+dba.plotPCA(db); dba.plotMA(db); dba.plotVolcano(db)
+```
+
+`dba.count(summits = 250)` makes all regions 500 bp wide around the summit,
+which is fairer than variable-width merged regions. `dba.normalize` has options
+for RiP and spike-ins (`spikein = TRUE` with spike-in BAMs).
+
+Other tools: **csaw** (window-based, no peak calling needed; good for broad
+marks), **THOR** and **DiffReps**.
+
+## Interpreting results
+
+- log2FC > 0: more signal in the second level (`PMA` vs `PBS` above).
+- Check significant regions in IGV with group-autoscaled CPM tracks.
+- Connect regions to genes with annotation ([Annotation](annotation.qmd)), then
+  check whether those genes' expression changes in RNA-seq.
+
+::: {.callout-warning}
+## What to look out for
+
+- **Only one replicate per condition**: no valid test. Two is the minimum, three better.
+- **Inputs that differ between conditions** (e.g. copy-number changes): regions
+  with input changes can look differentially bound. DiffBind can subtract or
+  use controls.
+- **Very wide merged regions**: real changes in a sub-peak get diluted.
+- **All changes in one direction** after normalising for library size: possibly
+  a global change that needs a spike-in.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why is "peaks present only in B" not a differential binding analysis?
+2. A degron removes a TF completely; you have spike-ins. Which normalisation?
+3. Why does DiffBind re-centre peaks on summits?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Peak calls are thresholded and depend on depth and quality; small changes
+   cross the threshold. Only counts compared against replicate variability test change.
+2. Spike-in: a global loss would be hidden by library-size or peak-based normalisation.
+3. To give every region the same width, so counts are comparable and not
+   dominated by long merged regions.
+:::
+:::

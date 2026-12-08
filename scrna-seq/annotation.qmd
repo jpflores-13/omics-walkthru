@@ -1,0 +1,132 @@
+# Marker genes and cell-type annotation {#sec-sc-annotation}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Find cluster marker genes with `FindAllMarkers`, and know its arguments.
+- Annotate clusters from known markers, and automatically (SingleR, Azimuth).
+- Check annotations before believing them.
+
+**Approximate time:** 45 min (hands-on)
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger"] --> s1["QC"] --> s2["Clustering"] --> s3["Integration"] --> s4["Annotation"] --> s5["Pseudobulk DE"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s5 other;
+  class s4 here;
+```
+:::
+
+## Markers
+
+```r
+seu <- readRDS("pbmc_clustered.rds")
+markers <- FindAllMarkers(seu, only.pos = TRUE, min.pct = 0.25, logfc.threshold = 0.25, test.use = "wilcox")
+library(dplyr)
+top <- markers |> group_by(cluster) |> slice_max(avg_log2FC, n = 5)
+DoHeatmap(seu, features = top$gene) + NoLegend()
+DotPlot(seu, features = unique(top$gene)) + RotatedAxis()
+```
+
+| Argument | Meaning |
+|---|---|
+| `only.pos` | Only genes **higher** in the cluster |
+| `min.pct` | Gene detected in ≥ this fraction of cells in either group |
+| `logfc.threshold` | Minimum log2 fold change to test (speeds things up) |
+| `test.use` | `wilcox` (default; fast via presto), `MAST`, `LR`, ... |
+
+| Column | Meaning |
+|---|---|
+| `avg_log2FC` | log2 fold change, cluster vs all other cells |
+| `pct.1` / `pct.2` | Fraction of cells expressing it in the cluster / elsewhere |
+| `p_val_adj` | Bonferroni-adjusted p-value |
+
+::: {.callout-important}
+## Marker p-values are for ranking, not proof
+
+Clusters were *defined* from the same data, so markers between clusters are
+guaranteed to look significant ("double dipping"). Use the p-values to rank genes,
+not as evidence that clusters are distinct cell types.
+:::
+
+## Manual annotation with known markers
+
+PBMC example:
+
+| Cell type | Markers |
+|---|---|
+| CD4 T | `CD3E`, `IL7R`, `CCR7` (naive), `S100A4` (memory) |
+| CD8 T | `CD3E`, `CD8A`, `CD8B` |
+| NK | `NKG7`, `GNLY`, `KLRD1` |
+| B | `MS4A1`, `CD79A` |
+| CD14 monocytes | `CD14`, `LYZ` |
+| FCGR3A monocytes | `FCGR3A`, `MS4A7` |
+| Dendritic cells | `FCER1A`, `CST3` |
+| Platelets | `PPBP` |
+
+```r
+FeaturePlot(seu, c("CD3E", "CD8A", "MS4A1", "CD14", "FCGR3A", "NKG7", "FCER1A", "PPBP"))
+seu <- RenameIdents(seu, `0` = "CD4 T", `1` = "CD14 Mono", `2` = "B")   # ... your mapping
+seu$celltype <- Idents(seu)
+```
+
+## Automatic annotation
+
+**SingleR** compares each cell (or cluster) with a labelled reference dataset:
+
+```r
+library(SingleR); library(celldex)
+ref <- celldex::HumanPrimaryCellAtlasData()          # or MonacoImmuneData(), BlueprintEncodeData()
+pred <- SingleR(test = GetAssayData(seu, layer = "data"), ref = ref, labels = ref$label.main)
+seu$singler <- pred$labels
+table(seu$singler, seu$seurat_clusters)
+plotScoreHeatmap(pred)
+```
+
+**Azimuth** (Seurat) maps cells onto curated references (PBMC, lung, kidney, ...):
+`seu <- Azimuth::RunAzimuth(seu, reference = "pbmcref")`. Also: CellTypist (Python),
+scType, and label transfer from your own annotated data (`FindTransferAnchors` + `TransferData`).
+
+Automatic labels are a **starting point**: references may lack your cell types,
+use different names, or be from another tissue.
+
+## Try it
+
+1. Run `FindAllMarkers` on the practice data. What are the top markers of each cluster?
+2. Annotate the clusters by hand using the table above.
+3. Run SingleR with `MonacoImmuneData()`. Do its labels agree with yours?
+
+`saveRDS(seu, "pbmc_annotated.rds")`
+
+::: {.callout-warning}
+## What to look out for
+
+- **A cluster whose top markers are mitochondrial or ribosomal genes**: likely QC-driven.
+- **A cluster with markers of two lineages**: doublets.
+- **Reference labels that can't exist in your tissue** (hepatocytes in PBMCs).
+- **Over-splitting** into "types" that are a continuum of states.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why are cluster markers' p-values not evidence that clusters are real?
+2. SingleR calls most cells in a cluster "Monocyte" but they express CD3E. What now?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The clusters were defined from the same expression data, so genes differing
+   between them will always look significant.
+2. Don't trust the label blindly: check more markers, QC metrics and doublet scores;
+   it could be doublets (T + monocyte) or a reference mismatch.
+:::
+:::

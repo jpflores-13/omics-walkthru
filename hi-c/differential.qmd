@@ -1,0 +1,153 @@
+# Comparing conditions: differential loops, TADs and compartments {#sec-hic-differential}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Compare 3D structure between conditions at each scale: P(s), compartments, boundaries, loops.
+- Test differential loops with counts and replicates (mariner + DESeq2, diffHic, multiHiCcompare).
+- Know what dcHiC does (differential compartments), and how to make fair visual comparisons.
+
+**Approximate time:** 60 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s4,s5,s7 other;
+  class s6 here;
+```
+:::
+
+## First: make the maps comparable
+
+- **Match depth** before comparing derived numbers (insulation, saddle strength,
+  loop calls): downsample the deeper map (`cooler` can't downsample directly; use
+  `cooltools random-sample`/`cooltools.sample` or subsample pairs).
+- **Same pipeline, resolution, normalisation** for every sample.
+- **Replicates** separate for statistics, merged for calling features and for figures.
+
+## Scale by scale
+
+| Scale | Compare | How |
+|---|---|---|
+| Global | P(s) curves and their slope | [cooltools expected](cooltools.qmd#ps-the-contact-decay-curve) per sample, overlaid |
+| Compartments | E1 tracks; saddle strength | E1 difference per bin; saddle plots side by side; **dcHiC** for statistics |
+| TADs | Boundary insulation | Insulation scores at shared boundaries; difference tracks |
+| Loops | Loop strength | Counts at a shared loop set + DESeq2 (mariner), diffHic, multiHiCcompare; APA per condition |
+| Local view | Contact maps | Log2 ratio maps (condition / control) of balanced, depth-matched data |
+
+## Differential loops with counts (the RNA-seq logic again)
+
+1. Call loops on a **merged** map of all samples (or the union of each condition's calls).
+2. Count contacts in each loop (pixel ± a small buffer) in **each replicate**.
+3. Test with DESeq2 or edgeR, as for genes.
+
+The Phanstiel lab's **mariner** (Bioconductor) does steps 1–2 from `.hic` files:
+
+```r
+library(mariner)
+## loop lists from each sample (BEDPE) -> merged, deduplicated set
+loops <- lapply(c("ctrl_loops.bedpe", "treat_loops.bedpe"), read.table, header = TRUE) |>
+         lapply(as_ginteractions)
+merged <- mergePairs(x = loops, radius = 10e3)          # merge anchors within 10 kb
+## counts in each replicate's .hic, at 10 kb, KR-normalised
+hicFiles <- c("ctrl_1_inter_30.hic", "ctrl_2_inter_30.hic", "treat_1_inter_30.hic", "treat_2_inter_30.hic")
+px <- pullHicPixels(x = merged, files = hicFiles, binSize = 10e3, norm = "NONE", matrix = "observed")
+counts(px)                                               # loops x samples
+## then DESeq2 on the count matrix, as for peaks or genes
+```
+
+(`pullHicMatrices` extracts small matrices around each loop for aggregation;
+`plotMatrix`/`calcLoopEnrichment` help visualise. mariner is under active development:
+check its [vignette](https://bioconductor.org/packages/mariner) for current function names and arguments.) For DESeq2, use **raw**
+(`norm = "NONE"`) counts; it normalises itself.
+
+**diffHic** (Bioconductor) does bin-pair-level testing with edgeR from BAM/pairs;
+**multiHiCcompare** normalises jointly and tests with edgeR from contact matrices;
+**Mustache**'s `diff_mustache.py` compares two maps directly.
+
+## Differential compartments: dcHiC
+
+**dcHiC** computes compartment scores for **many samples at once** (with
+replicates), quantile-normalises them, and tests which bins change compartment
+score significantly, with outputs for IGV and an HTML viewer.
+
+```bash
+## input.txt lists one sample per line: matrix file, bed file, sample name, condition
+Rscript dchicf.r --file input.txt --pcatype cis  --dirovwt T --cthread 8 --pthread 8
+Rscript dchicf.r --file input.txt --pcatype select --dirovwt T --genome hg38
+Rscript dchicf.r --file input.txt --pcatype analyze --dirovwt T --diffdir ctrl_vs_treat
+Rscript dchicf.r --file input.txt --pcatype viz --diffdir ctrl_vs_treat --genome hg38
+```
+
+(Steps: compute PCA per chromosome → choose the compartment component → test →
+visualise. Matrices are in HiC-Pro-like sparse format; dcHiC's documentation shows
+how to convert `.hic`/`.cool`.)
+
+## Practice: cohesin removal erases loops
+
+The cooltools data include mouse ES cell Micro-C with RAD21 (cohesin) degraded by
+auxin (`IAA`) and untreated (`UT`), three chromosomes.
+
+```python
+import cooler, cooltools, bioframe, numpy as np, matplotlib.pyplot as plt
+ut  = cooler.Cooler("dRAD21_UT.mm10.mapq_30.mcool::resolutions/10000")
+iaa = cooler.Cooler("dRAD21_IAA.mm10.mapq_30.mcool::resolutions/10000")
+view = bioframe.make_viewframe([(c, 0, ut.chromsizes[c], c) for c in ut.chromnames])
+
+## 1. P(s): the extrusion shoulder should vanish in IAA
+for name, c in [("UT", ut), ("IAA", iaa)]:
+    e = cooltools.expected_cis(c, view_df=view, smooth=True, aggregate_smoothed=True)
+    e = e[e.region1 == view.name[0]]
+    plt.loglog(e["dist"] * c.binsize, e["balanced.avg.smoothed.agg"], label=name)
+plt.legend(); plt.xlabel("s (bp)"); plt.ylabel("P(s)"); plt.savefig("ps_ut_iaa.png")
+
+## 2. Loops called in UT, piled up in both
+e_ut  = cooltools.expected_cis(ut, view_df=view, nproc=4)
+e_iaa = cooltools.expected_cis(iaa, view_df=view, nproc=4)
+dots = cooltools.dots(ut, expected=e_ut, view_df=view, max_loci_separation=2_000_000, nproc=4)
+loops = dots[["chrom1", "start1", "end1", "chrom2", "start2", "end2"]]
+for name, c, e in [("UT", ut, e_ut), ("IAA", iaa, e_iaa)]:
+    apa = np.nanmean(cooltools.pileup(c, loops, view_df=view, expected_df=e, flank=100_000), axis=2)
+    print(name, "centre O/E:", round(float(apa[apa.shape[0]//2, apa.shape[1]//2]), 2))
+```
+
+Expected result: the P(s) shoulder flattens, and the loops' central enrichment
+largely disappears without cohesin (compartments, by contrast, get *stronger*:
+try a saddle plot at 100 kb).
+
+::: {.callout-warning}
+## What to look out for
+
+- **Differences driven by depth or quality** (one condition's library had more
+  *trans* noise): compare QC first.
+- **Calling loops separately per condition and comparing lists**: like comparing
+  peak lists; test counts instead.
+- **Copy-number differences** (cancer lines, aneuploidy): change contact counts
+  regardless of folding; balancing only partly removes them.
+- **One replicate per condition**: no statistics, only description.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why call loops on a merged map before testing for differential loops?
+2. What happens to the P(s) shoulder when cohesin is removed, and why?
+3. What is dcHiC for?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. To get one shared set of loops with enough depth to be found, then test each in
+   every replicate, rather than comparing thresholded per-sample calls.
+2. It disappears: the shoulder comes from cohesin-extruded loops of ~100–300 kb.
+3. Testing differences in compartment scores between conditions or cell types, with replicates.
+:::
+:::

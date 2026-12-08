@@ -1,0 +1,207 @@
+# Alignment and filtering {#sec-chip-alignment}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Align ChIP and CUT&Tag reads with BWA or Bowtie2, and know what each option does.
+- Filter alignments by mapping quality, pairing and the blacklist, and remove duplicates.
+- Decide **when** to remove duplicates (ChIP: yes; CUT&Tag: think first).
+
+**Approximate time:** 50 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s1,s2,s3,s4,s5,s6,s7 other;
+  class s0 here;
+```
+:::
+
+## The problem it solves
+
+Unlike RNA-seq, ChIP and CUT&Tag reads come from **genomic DNA**, so there are no
+introns to jump: a plain DNA aligner is right ([why](../rna-seq/tools-landscape.qmd#splice-aware-aligners)).
+But much of what an aligner reports shouldn't be counted as signal:
+
+| Problem | Why it fakes or hides signal | Fix |
+|---|---|---|
+| Reads that fit equally well in several places | Pile up in repeats; low MAPQ | Keep **MAPQ ≥ 30** (or ≥ 10) |
+| PCR duplicates | One fragment counted many times → fake peaks | Mark and remove (Picard / samtools markdup) |
+| Improper pairs, unmapped mates | Wrong fragment lengths | Keep **properly paired** reads |
+| Blacklisted regions | Huge artefactual pile-ups | Remove reads/peaks in the blacklist |
+| Reads on chrM, random contigs | Not your target (big issue in ATAC) | Optionally drop |
+
+## Trimming
+
+ChIP inserts are often 150–300 bp, so with 2×50 or 2×100 reads adapter
+read-through is modest. Trim Galore with defaults is fine
+([how it works](../rna-seq/trimming.qmd)). For **CUT&Tag**, Tn5 leaves Nextera
+adapters (`CTGTCTCTTATACACATCT`), which Trim Galore auto-detects. With 25 bp reads,
+the Henikoff tutorial skips trimming and lets Bowtie2's end-to-end mode reject
+adapter-containing reads instead.
+
+## Aligning with BWA (what bagPipes does)
+
+```bash
+bwa mem -t 8 -R '@RG\tID:sample\tSM:sample\tPL:ILLUMINA\tLB:sample_lib\tPU:sample_unit' \
+    $BWA_INDEX R1_trimmed.fastq.gz R2_trimmed.fastq.gz \
+  | samtools view -u | samtools sort -o sample_sorted.bam
+samtools flagstat sample_sorted.bam > sample_stats.txt
+```
+
+| Option | Meaning |
+|---|---|
+| `mem` | The BWA-MEM algorithm: local alignment, works for 70 bp – 1 Mb reads |
+| `-t 8` | Threads |
+| `-R '@RG\t...'` | **Read group**: tags every read with sample/library names. Required by Picard and GATK; lets merged BAMs remember origins |
+| index | The *prefix* of the BWA index files (`.bwt`, `.pac`, `.sa`, ...) |
+
+BWA-MEM soft-clips the ends of reads that don't match (adapter, chimeras), which
+is forgiving. It reports a single primary alignment and gives multi-mappers
+MAPQ 0.
+
+## Aligning with Bowtie2 (common for ChIP and CUT&Tag)
+
+```bash
+## ChIP-seq / CUT&RUN (2x50 or longer)
+bowtie2 -p 8 --very-sensitive -X 1000 -x $BT2 -1 R1.fastq.gz -2 R2.fastq.gz \
+  2> sample.bowtie2.log | samtools view -u | samtools sort -o sample_sorted.bam
+
+## CUT&Tag (Henikoff lab settings)
+bowtie2 -p 8 --end-to-end --very-sensitive --no-mixed --no-discordant --phred33 \
+        -I 10 -X 700 -x $BT2 -1 R1.fastq.gz -2 R2.fastq.gz \
+  2> sample.bowtie2.log | samtools view -u | samtools sort -o sample_sorted.bam
+```
+
+| Option | Meaning |
+|---|---|
+| `-x` | Index prefix |
+| `--very-sensitive` | Slower, more thorough search preset |
+| `--end-to-end` | The whole read must align (default). `--local` allows soft-clipping ends instead |
+| `-I 10 -X 700` | Minimum / maximum fragment length for a proper pair (default `-X 500`: too short for some libraries) |
+| `--no-mixed` | Don't report one mate alone when the pair can't align |
+| `--no-discordant` | Don't report pairs that align in an unexpected orientation or distance |
+| `--dovetail` | Allow mates that extend past each other (very short CUT&RUN fragments) |
+| `2> log` | Bowtie2's **alignment summary goes to stderr**: save it, MultiQC reads it |
+
+Bowtie2's MAPQ: **0–1** = multi-mapper, **≥ 30** ≈ confident unique, **42** = top score.
+
+## Filtering
+
+```bash
+## Keep: properly paired (-f 2), MAPQ >= 30 (-q 30);
+## drop: unmapped (4), mate unmapped (8), secondary (256), QC-fail (512), duplicate (1024)
+##   4 + 8 + 256 + 512 + 1024 = 1804
+samtools view -b -f 2 -F 1804 -q 30 sample_sorted.bam > sample_filtered.bam
+```
+
+This is the **ENCODE** filter. bagPipes doesn't filter on MAPQ, so multi-mapping
+reads stay in its BAMs and peaks.
+
+## Duplicates
+
+```bash
+## Picard (bagPipes): REMOVE_DUPLICATES=true deletes them; false only marks (flag 1024)
+picard MarkDuplicates I=sample_filtered.bam O=sample_nodups.bam M=sample_dup_metrics.txt REMOVE_DUPLICATES=true
+samtools index sample_nodups.bam
+```
+
+Two read pairs are **duplicates** if both ends start at the same positions on the
+same strands. In ChIP-seq, most duplicates are PCR copies, so removing them is
+standard. `_dup_metrics.txt` reports `PERCENT_DUPLICATION` and an estimated
+library size.
+
+::: {.callout-important}
+## CUT&Tag and duplicates
+
+Tn5 cuts at preferred sequences and CUT&Tag libraries are small, so **real**
+independent fragments with identical ends are common at strong peaks. The
+Henikoff tutorial keeps duplicates for high-quality data and only removes them
+for IgG or low-yield libraries. Whatever you choose, report the duplication rate,
+and **do the same for every sample** you'll compare.
+:::
+
+## Removing blacklisted reads
+
+```bash
+bedtools intersect -v -abam sample_nodups.bam -b $BLACKLIST > sample_final.bam
+samtools index sample_final.bam
+```
+
+Filtering reads (before peak calling) is cleaner than filtering peaks afterwards,
+but either works. bagPipes does neither: filter its peak files yourself
+([formats](formats.qmd#the-blacklist)).
+
+## Fragment length
+
+Paired-end reads tell you each fragment's true length (the SAM `TLEN` column):
+
+```bash
+samtools view -f 66 sample_final.bam | awk '$9 > 0 && $9 < 1000 {print $9}' \
+  | sort -n | uniq -c > fraglen.txt      # read 1 of proper pairs only, so each fragment counts once
+```
+
+| Assay | What a good distribution looks like |
+|---|---|
+| ChIP-seq | One broad peak, ~150–300 bp (set by sonication) |
+| CUT&RUN | Peak < 120 bp (TF footprints), plus ~150 bp (nucleosomes) |
+| CUT&Tag (histone) | **Ladder**: ~150, ~300, ~450 bp (mono-, di-, tri-nucleosomes) |
+
+## Try it {#try-it}
+
+`source $WALK/env_chip.sh; conda activate chip-atac; cd $WALK/work_chip`
+
+```bash
+for S in K562_CTCF_ChIP_rep1 K562_CTCF_input_rep1 K562_H3K4me3_CUTTag; do
+  bowtie2 -p 4 --very-sensitive -X 1000 -x $BT2 \
+     -1 $CHIP/${S}_R1_001.fastq.gz -2 $CHIP/${S}_R2_001.fastq.gz 2> ${S}.bowtie2.log \
+    | samtools view -u | samtools sort -o ${S}_sorted.bam
+  samtools view -b -f 2 -F 1804 -q 30 ${S}_sorted.bam > ${S}_filt.bam
+  picard MarkDuplicates -I ${S}_filt.bam -O ${S}_nodups.bam -M ${S}_dup_metrics.txt --REMOVE_DUPLICATES true
+  samtools index ${S}_nodups.bam
+done
+tail -1 *.bowtie2.log                               # overall alignment rate
+grep -A1 PERCENT_DUP *_dup_metrics.txt | cut -f 9   # duplication
+```
+
+Repeat the loop for the other four samples (`K562_CTCF_ChIP_rep2`,
+`K562_CTCF_input_rep2`, `K562_H3K27me3_CUTTag`, `K562_IgG_CUTTag`); the next chapters use all seven.
+
+::: {.callout-warning}
+## What to look out for
+
+| Symptom | Likely cause |
+|---|---|
+| Alignment rate < 80 % (human) | Wrong genome, contamination, adapter dimers; for CUT&Tag also *E. coli* DNA |
+| Duplication > 30–50 % in ChIP | Too little DNA, over-amplified; library is close to exhausted |
+| Very high duplication in IgG | Normal: IgG yields almost no DNA |
+| MAPQ filter removes > 30 % | Repeat-rich target (e.g. H3K9me3), or short reads |
+| Fragment ladder missing in CUT&Tag | Over-digestion, or a non-histone target |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why can't you use HISAT2's splicing for ChIP-seq, and why don't you need it?
+2. What does `-F 1804` remove?
+3. Why might you keep duplicates in a deep, high-quality CUT&Tag library?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. You *could* run it, but reads come from genomic DNA with no introns, so a DNA
+   aligner (BWA, Bowtie2) is simpler and right.
+2. Unmapped reads, reads whose mate is unmapped, secondary alignments, QC-failed
+   reads and duplicates (4 + 8 + 256 + 512 + 1024).
+3. Tn5 cuts preferred sites, so independent fragments with identical ends are
+   expected at strong peaks; removing them would flatten real signal.
+:::
+:::

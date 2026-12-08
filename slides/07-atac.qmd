@@ -1,0 +1,95 @@
+---
+title: "ATAC-seq"
+subtitle: "omics-walkthru · Module 3"
+author: "JP Flores"
+---
+
+## The map {#map}
+
+![](../img/atac_subway.svg){width=100%}
+
+## Tn5 reads out accessibility {#assay}
+
+- Tn5 cuts **and** adds adapters where it can reach DNA
+- Reads pile up at promoters, enhancers, insulators
+- No antibody, no input
+- **Omni-ATAC** cuts chrM reads from 20–80 % to a few %
+
+## The fragment-length fingerprint {#fragments}
+
+| Length | Fragment |
+|---|---|
+| < 100 bp | **Nucleosome-free** |
+| 180–247 bp | Mono-nucleosome |
+| 315–473 bp | Di-nucleosome |
+
+Plus ~10 bp ripples (DNA helix). Tn5 offset: **+4 / −5 bp**.
+
+## Align and filter {#alignment}
+
+```bash
+trim_galore --paired --nextera R1.fq.gz R2.fq.gz
+bowtie2 -p 8 --very-sensitive -X 2000 -x $BT2 -1 ... -2 ... | samtools view -u | samtools sort -o s.bam
+samtools view -b -f 2 -F 772 -q 30 s.bam > s_q30.bam
+picard MarkDuplicates ... --REMOVE_DUPLICATES true
+samtools view -b s_nodup.bam $(cut -f1 $SIZES | grep -v chrM) > s_noM.bam
+alignmentSieve -b s_final.bam -o s_shift.bam --ATACshift      # then sort!
+```
+
+`-X 2000` keeps multi-nucleosome fragments · report chrM % **before** removing
+
+## QC {#qc}
+
+| Metric | ENCODE guide |
+|---|---|
+| Fragment sizes | NFR + nucleosome humps |
+| **TSS enrichment** (hg38) | > 7 ideal; < 5 concerning |
+| **FRiP** | > 0.3 ideal; > 0.2 acceptable |
+| NRF / PBC1 / PBC2 | > 0.9 / > 0.9 / > 3 |
+| Usable fragments | ≥ 25 M |
+
+`ataqv` computes all of them.
+
+## Peaks {#peaks}
+
+```bash
+macs3 callpeak -t s.bam -f BAM -g hs -q 0.01 --nomodel --shift -100 --extsize 200 --keep-dup all --call-summits
+```
+
+- `--shift -100 --extsize 200` = 200 bp window **centred** on each cut site
+- bagPipes: `--shift 100` (unmerged) vs `--shift 0` (merged): **not centred, and not the same**
+- Genrich `-j`, HMMRATAC are ATAC-specific alternatives
+
+## Tracks and footprints {#footprinting}
+
+```bash
+alignmentSieve -b s.bam -o nfr.bam --maxFragmentLength 100
+TOBIAS ATACorrect ... ; TOBIAS FootprintScores ... ; TOBIAS BINDetect ...
+```
+
+- NFR signal peaks **at** TSSs; nucleosomes flank them
+- Footprints need **bias correction** and depth
+
+## Differential and motifs {#differential}
+
+- Consensus (summit ± 250 bp) → counts → **DESeq2**
+- Beware **FRiP differences** (don't normalise by total reads)
+- HOMER with **open-chromatin background**
+- chromVAR: motif accessibility per sample/cell
+
+## Running ATACpipe {#atacpipe}
+
+- Paired-end only · chrM named `chrM`
+- `mergeBy` changes the MACS `--shift`
+- No MAPQ/blacklist; unmapped reads kept
+
+## Red flags {#red-flags}
+
+- TSS < 5 · FRiP < 0.1 · no nucleosome humps
+- chrM > 50 % (Omni) · duplicates > 50 %
+- Bowtie2 `-X 500` · positive `--shift`
+- Motif "hits" that are just open chromatin (CTCF, AP-1)
+
+::: {.book-link}
+[Module chapters](../atac-seq/assay.html)
+:::

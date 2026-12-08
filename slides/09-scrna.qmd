@@ -1,0 +1,119 @@
+---
+title: "Single-cell RNA-seq"
+subtitle: "omics-walkthru · Module 5"
+author: "JP Flores"
+---
+
+## The map {#map}
+
+![](../img/scrna_subway.svg){width=100%}
+
+## Barcodes and UMIs {#technology}
+
+```
+[R1 primer][16 bp CELL BARCODE][12 bp UMI][poly(dT)]
+```
+
+- **Cell barcode** → which cell · **UMI** → which molecule
+- R1 = barcode+UMI (28 bp) · **R2 = cDNA**
+- Most droplets: empty · some: doublets
+
+## Cells or nuclei? {#cells-nuclei}
+
+| | Cells | Nuclei |
+|---|---|---|
+| Tissue | fresh, dissociable | frozen, hard tissues |
+| Introns | some | **lots**: include them |
+| % mito | normal | ~0 |
+| Multiome | no | yes |
+
+## The files {#formats}
+
+```
+filtered_feature_bc_matrix/
+  barcodes.tsv.gz   features.tsv.gz   matrix.mtx.gz
+33538 1222 2498225        # genes, cells, non-zeros
+33509 1 60                # gene 33509 (MT-CYB), cell 1, 60 UMIs
+```
+
+Keep **raw** too (ambient RNA). BAM tags: `CB`, `UB`, `GN`.
+
+## Cell Ranger {#cellranger}
+
+```bash
+cellranger count --id=s --transcriptome=refdata-gex-GRCh38-2024-A --fastqs=fq --sample=s \
+  --create-bam=true --localcores=16 --localmem=64
+```
+
+| Web summary | Good |
+|---|---|
+| Barcode rank plot | clear **cliff** |
+| Fraction reads in cells | > 70 % |
+| Reads per cell | ≥ 20,000 |
+| Saturation | 30–70 % |
+
+## QC {#qc}
+
+```r
+seu[["percent.mt"]] <- PercentageFeatureSet(seu, pattern = "^MT-")
+```
+
+| Problem | Signal | Fix |
+|---|---|---|
+| Empty / debris | few UMIs, genes | thresholds |
+| Dying | **high % mito** | threshold (tissue-aware) |
+| Doublets | many UMIs, two lineages | **scDblFinder** |
+| Ambient RNA | marker genes everywhere | **SoupX** / CellBender |
+
+Thresholds from the data (MADs), per sample.
+
+## The Seurat workflow {#clustering}
+
+```r
+seu <- NormalizeData(seu) |> FindVariableFeatures(nfeatures = 2000) |> ScaleData() |> RunPCA()
+seu <- FindNeighbors(seu, dims = 1:20) |> FindClusters(resolution = 0.5) |> RunUMAP(dims = 1:20)
+```
+
+- PCs: elbow + a few · resolution: try several
+- **UMAP distances aren't meaningful**
+
+## Integration {#integration}
+
+```r
+seu <- IntegrateLayers(seu, method = HarmonyIntegration, orig.reduction = "pca", new.reduction = "harmony")
+```
+
+- Changes the **embedding**, not the counts
+- Don't integrate away your treatment
+
+## Annotation {#annotation}
+
+| Type | Markers |
+|---|---|
+| T | CD3E, IL7R, CD8A |
+| B | MS4A1, CD79A |
+| Mono | CD14, LYZ, FCGR3A |
+| NK | NKG7, GNLY |
+
+SingleR / Azimuth = starting point. Marker p-values = ranking only.
+
+## Comparing conditions {#differential}
+
+- **Cells are not replicates**
+- **Pseudobulk**: sum per sample per cell type → DESeq2
+- Proportions: per-sample (propeller, sccomp)
+
+```r
+pb <- AggregateExpression(seu, group.by = c("celltype", "sample"))$RNA
+```
+
+## Red flags {#red-flags}
+
+- No knee · low fraction in cells · high ambient RNA
+- Clusters made of high-mito / low-UMI / doublet cells
+- One sample per condition
+- Cell-level DE p-values between conditions
+
+::: {.book-link}
+[Module chapters](../scrna-seq/technology.html)
+:::

@@ -1,0 +1,64 @@
+# The scATAC pipeline map and practice setup {#sec-scatac-map}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Follow scATAC data from FASTQ to clusters, peaks, gene activities and motifs.
+- Set up the practice data.
+
+**Approximate time:** 20 min
+:::
+
+## The pipeline at a glance
+
+![scATAC-seq subway map: FASTQ to fragments with Cell Ranger ATAC, then QC, TF-IDF/LSI, clustering, peak calling per cluster, gene activity, label transfer from scRNA-seq, motifs and differential accessibility in Signac.](../img/scatac_subway.svg){fig-alt="Subway map: FASTQ through cellranger-atac count to fragments and a peak matrix; then QC (TSS enrichment, nucleosome signal, FRiP, blacklist, doublets), TF-IDF and LSI, clustering and UMAP, per-cluster peaks, gene activity and label transfer, motifs and chromVAR, differential accessibility."}
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  FQ[("FASTQ R1, R3 (genomic)<br/>R2 (barcode)")] -->|"cellranger-atac count"| FR[("fragments.tsv.gz,<br/>peak matrix, singlecell.csv")]
+  FR --> QC["QC: TSS enrichment, nucleosome signal,<br/>FRiP, blacklist, fragments per cell, doublets"]
+  QC --> LSI["TF-IDF → top features → SVD (LSI)"]
+  LSI --> CL["Neighbours, clusters, UMAP<br/>(LSI components 2+)"]
+  CL --> PK["Peaks per cluster (MACS)"]
+  CL --> GA["Gene activity;<br/>label transfer from scRNA"]
+  CL --> MO["Motifs, chromVAR"]
+  CL --> DA["Differential accessibility"]
+```
+
+| Stage | Tool here | Alternatives |
+|---|---|---|
+| FASTQ → fragments | **Cell Ranger ATAC** (`cellranger-atac count`); `cellranger-arc` for Multiome | chromap, SnapATAC2 preprocessing |
+| Analysis | **Signac** (R, extends Seurat) | **ArchR** (R, very scalable, Arrow files), SnapATAC2 (Python), episcanpy |
+
+## Practice setup {#practice}
+
+**Data**: 10x Genomics' **10k PBMC ATAC v2** (Chromium Controller): ~10,000 nuclei.
+The script downloads the filtered peak matrix (170 MB), per-barcode metrics, and
+**chr22 fragments only** (streamed with `tabix`), so it fits on a laptop.
+`--full` gets the whole fragments file (2.6 GB).
+
+```bash
+export WALK=~/omics-walkthru-practice; cd $WALK
+conda activate chip-atac        # for tabix/bgzip (htslib); or install htslib any way
+bash omics-walkthru/practice-data/get_singlecell_data.sh scatac practice_scatac     # add --full for all fragments
+ls practice_scatac
+```
+
+R packages (or `conda env create -f omics-walkthru/envs/singlecell-r.yml`):
+
+```r
+install.packages(c("Seurat", "Signac"))
+BiocManager::install(c("EnsDb.Hsapiens.v86", "BSgenome.Hsapiens.UCSC.hg38", "JASPAR2020",
+                       "TFBSTools", "motifmatchr", "chromVAR"))
+setwd("~/omics-walkthru-practice/practice_scatac")
+```
+
+::: {.callout-note}
+## chr22-only fragments
+
+With the chr22 subset, fragment-based QC (TSS enrichment, nucleosome signal) and
+gene activities use chr22 only, so values are noisier than with the full file, while
+the peak matrix still covers the whole genome. That's fine for learning the steps;
+use `--full` for real numbers.
+:::

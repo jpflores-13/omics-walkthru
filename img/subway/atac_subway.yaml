@@ -1,0 +1,64 @@
+# slitherFlow spec for the ATAC-seq module. Render: slitherflow render img/subway/atac_subway.yaml -o img/atac_subway.svg
+title: "ATAC-seq"
+subtitle: "omics-walkthru module  ·  solid = bagPipes ATACpipe, dashed = added in the course"
+input: {label: "Input", sublabel: "Paired-end", file: "FASTQ"}
+trunk:
+  stations:
+    - {name: "Trimming", tool: "Trim Galore (Nextera)"}
+    - {name: "Alignment", tool: "BWA mem / Bowtie2"}
+    - {name: "Filter + shift", tool: "MAPQ, blacklist, Tn5", optional: true}
+    - {name: "Duplicates", tool: "Picard"}
+    - name: "Drop chrM"
+      tool: "samtools"
+      outputs: [{file: "BAM", label: "Filtered alignments"}]
+  lines: [peaks, tracks, qc]
+lines:
+  peaks:
+    name: "Peaks"
+    color: "#0072B2"
+    row: -1
+    stations:
+      - {name: "MACS", tool: "macs2 callpeak"}
+      - name: "Count matrix"
+        tool: "bedtools multicov"
+        outputs: [{file: "TSV", label: "Peaks x samples"}]
+  motifs:
+    name: "Analysis"
+    color: "#E69F00"
+    row: -2
+    optional: true
+    from: {line: peaks, station: "Count matrix"}
+    stations:
+      - {name: "Differential", tool: "DESeq2 / DiffBind", optional: true}
+      - {name: "Motifs", tool: "HOMER / chromVAR", optional: true}
+  tracks:
+    name: "Tracks"
+    color: "#009E73"
+    row: 0
+    stations:
+      - name: "Signal"
+        tool: "bamCoverage"
+        outputs: [{file: "bigWig", label: "Coverage"}]
+      - {name: "NFR tracks", tool: "alignmentSieve", optional: true}
+      - {name: "Footprints", tool: "TOBIAS", optional: true}
+  qc:
+    name: "Quality control"
+    color: "#CC79A7"
+    row: 2
+    to: terminus
+    stations:
+      - {name: "ATAC QC", tool: "fragments, TSS, FRiP", optional: true}
+      - {name: "Report", tool: "MultiQC"}
+  readqc:
+    name: "Quality control"
+    color: "#CC79A7"
+    from: input
+    row: 3
+    to: terminus
+    stations:
+      - {name: "Read QC", tool: "FastQC"}
+terminus: {name: "QC report", sublabel: "MultiQC + ATAC QC", row: 2, file: "HTML"}
+footnote: >-
+  Dashed = not in bagPipes ATACpipe; taught in the module (MAPQ/blacklist filtering, Tn5 shift, ATAC QC,
+  nucleosome-free tracks, footprinting, differential accessibility, motifs).
+style: {spacing: 175, branch_spacing: 150, row_height: 110}

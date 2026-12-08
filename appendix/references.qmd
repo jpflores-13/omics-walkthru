@@ -1,5 +1,15 @@
 # Further reading and references {#sec-references}
 
+## Curricula this book draws on
+
+- [Harvard Chan Bioinformatics Core (HBC) training materials](https://hbctraining.github.io/main/):
+  lesson structure (learning objectives, timed sessions, exercises) and topic
+  coverage for ChIP-seq, scRNA-seq and more.
+- [ENCODE data standards](https://www.encodeproject.org/data-standards/) for ChIP-seq and ATAC-seq QC thresholds.
+- Henikoff lab [CUT&Tag data processing tutorial](https://yezhengstat.github.io/CUTTag_tutorial/).
+- [open2c cooltools tutorials](https://cooltools.readthedocs.io/en/latest/notebooks/) and the
+  [Signac](https://stuartlab.org/signac/) and [Seurat](https://satijalab.org/seurat/) vignettes.
+
 ## Getting comfortable with the command line
 
 - Vince Buffalo, *Bioinformatics Data Skills* (O'Reilly, 2015). Chapters on
@@ -38,6 +48,23 @@
   Biotechnology* 2016. featureCounts: Liao *et al.*, *Bioinformatics* 2014.
 - [nf-core/rnaseq](https://nf-co.re/rnaseq), a widely used community pipeline
   (STAR + Salmon by default), useful for comparison.
+
+## Tools and papers for the other modules
+
+- **ChIP / CUT&Tag**: MACS (Zhang et al. 2008, *Genome Biol*); SEACR (Meers et al. 2019,
+  *Epigenetics Chromatin*); CUT&Tag (Kaya-Okur et al. 2019, *Nat Commun*); IDR (Li et al. 2011,
+  *Ann Appl Stat*); deepTools (Ramírez et al. 2016); ChIPseeker (Yu et al. 2015); HOMER (Heinz
+  et al. 2010); DiffBind (Ross-Innes et al. 2012); ENCODE blacklist (Amemiya et al. 2019).
+- **ATAC**: ATAC-seq (Buenrostro et al. 2013, *Nat Methods*); Omni-ATAC (Corces et al. 2017,
+  *Nat Methods*); TOBIAS (Bentsen et al. 2020); chromVAR (Schep et al. 2017); ataqv (Orchard et al. 2020).
+- **Hi-C**: in situ Hi-C and HiCCUPS (Rao et al. 2014, *Cell*); Juicer (Durand et al. 2016,
+  *Cell Syst*); Micro-C (Krietenstein et al. 2020; Hsieh et al. 2020); pairtools (Open2C 2024);
+  cooler (Abdennur & Mirny 2020); cooltools (Open2C 2024, *PLoS Comput Biol*); SIP (Rowley et al. 2020);
+  Mustache (Roayaei Ardakany et al. 2020); dcHiC (Chakraborty et al. 2022); FitHiChIP (Bhattacharyya
+  et al. 2019); plotgardener (Kramer et al. 2022); dietJuicer and mariner (Phanstiel lab).
+- **Single cell**: Seurat v5 (Hao et al. 2024); Signac (Stuart et al. 2021); SoupX (Young & Behjati
+  2020); scDblFinder (Germain et al. 2021); Harmony (Korsunsky et al. 2019); pseudobulk
+  (Squair et al. 2021, *Nat Commun*); ArchR (Granja et al. 2021).
 
 ## RNA-seq analysis, more broadly
 

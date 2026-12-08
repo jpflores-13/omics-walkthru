@@ -1,0 +1,98 @@
+# Single-cell ATAC-seq: how it works {#sec-scatac-technology}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how 10x single-cell ATAC (and Multiome) barcode Tn5 fragments by nucleus.
+- Know why scATAC data are so sparse, and what that means for analysis.
+- Plan nuclei, depth and replicates.
+
+**Approximate time:** 30 min
+:::
+
+## From bulk ATAC to single nuclei
+
+The chemistry is bulk ATAC ([ATAC module](../atac-seq/assay.qmd)): Tn5 tagments
+accessible DNA. In 10x scATAC:
+
+1. **Nuclei** are isolated and tagmented **in bulk** (Tn5 adds adapters to fragments
+   inside the intact nuclei).
+2. Nuclei go into droplets with barcoded gel beads; each fragment gets the
+   droplet's **cell barcode** during amplification.
+3. Pool, amplify, sequence paired-end.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  N["Nuclei"] --> T["Bulk tagmentation<br/>(Tn5)"] --> D["Droplets: one nucleus +<br/>one barcoded bead"] --> B["Fragments get the<br/>cell barcode"] --> S["Sequence"]
+```
+
+**Multiome** (10x "Single Cell Multiome ATAC + Gene Expression") captures ATAC
+fragments **and** mRNA from the **same nucleus**: two libraries sharing barcodes.
+It's processed with `cellranger-arc` and analysed jointly (Signac + Seurat), so
+peaks can be linked to genes within the same cells.
+
+## The reads
+
+| File | Length | Contains |
+|---|---|---|
+| `_R1_001.fastq.gz` | ~50 bp | Genomic DNA (fragment end 1) |
+| `_R2_001.fastq.gz` | 16 bp (24 in some kits) | **Cell barcode** |
+| `_R3_001.fastq.gz` | ~50 bp | Genomic DNA (fragment end 2) |
+| `_I1_001.fastq.gz` | 8 bp | Sample index |
+
+Careful: in scATAC, **R2 is the barcode** and the genomic mates are **R1 and R3**:
+the opposite of what the names suggest. There are no UMIs: duplicates are found
+from identical fragment ends within a cell.
+
+## Why it's so sparse
+
+Each nucleus has **two copies** of each region (diploid). A region is either cut
+by Tn5 in that nucleus or not; you see at most a few fragments per region per
+cell. A typical cell has 5,000–50,000 fragments spread over ~100,000+ peaks, so
+**> 95 % of the cell × peak matrix is zero**, and counts are essentially
+binary (0 = not seen, ≥ 1 = accessible).
+
+Consequences:
+
+- Per-cell, per-peak values are noisy; analysis works on **groups of features**
+  (LSI components, motifs, gene activities) or **groups of cells** (clusters,
+  pseudobulk).
+- Normalisation and dimensionality reduction use **TF-IDF + SVD (LSI)**, not log-normalisation + PCA.
+- Peaks called on pooled bulk data miss cell-type-specific sites: call peaks
+  **per cluster** ([Peaks and genes](peaks-genes.qmd)).
+
+## Experimental design
+
+| Choice | Rule of thumb |
+|---|---|
+| Nuclei | 500–10,000 recovered per channel |
+| Depth | ≥ 25,000 read pairs per nucleus (10x minimum); more for footprinting/motifs |
+| Replicates | Biological replicates per condition for differential tests (pseudobulk) |
+| Nuclei quality | Intact nuclei, gentle lysis; debris raises background |
+| Multiome? | If you need to link accessibility to expression in the same cells |
+
+::: {.callout-warning}
+## What to look out for at the design stage
+
+- **Over-lysis** → damaged nuclei, high background, low TSS enrichment.
+- **Mitochondrial contamination** (high chrM fragments) → incomplete removal of cytoplasm.
+- **Mixing nuclei preps of different quality** across conditions: QC differences
+  look like biology.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Which FASTQ holds the cell barcode in 10x scATAC?
+2. Why can't you treat a peak's count in one cell like a gene's count in scRNA-seq?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. R2 (I2 in some sequencer outputs). R1 and R3 are the genomic reads.
+2. With two DNA copies per nucleus, counts are ~0/1/2: it says "accessible and
+   sampled" or not, with lots of dropout. Information comes from many peaks or
+   many cells together.
+:::
+:::

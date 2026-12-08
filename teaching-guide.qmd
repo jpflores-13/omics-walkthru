@@ -70,8 +70,18 @@ conda. Check everyone can `ssh` in and read `/proj/phanstiel_lab` beforehand.
 | Strand-specific tracks look "backwards" | Go over the dUTP explanation in [Signal tracks](rna-seq/signal-tracks.qmd#which-strand-is-which) |
 | Snakemake lock after a cancelled job | `./unlock.sh rna`, covered in [Running the pipeline](rna-seq/running-rnapipe.qmd) |
 
-## Extending to other assays
+## The other modules
 
-The ATAC-seq and ChIP-seq / CUT&Tag / CUT&RUN modules will reuse the
-Foundations part unchanged. In the repository, each assay gets its own folder
-(`rna-seq/`, `atac-seq/`, `chip-seq/`) and its own `part:` in `_quarto.yml`.
+Each module has one slide deck and can be taught in 2–3 sessions of 90 minutes.
+All build on the Foundations part (shell, formats, computing), so learners new to
+the command line should do RNA-seq sessions 1–2 first.
+
+| Module | Suggested sessions | Hands-on data |
+|---|---|---|
+| ChIP / CUT&RUN / CUT&Tag | 1. Assays, formats, alignment + QC · 2. MACS, SEACR, replicates · 3. Tracks, motifs, differential, ChIPpipe | K562 CTCF ChIP + input; H3K4me3, H3K27me3, IgG CUT&Tag |
+| ATAC-seq | 1. Assay, alignment, QC · 2. Peaks, footprints, differential, ATACpipe | GM12878 ATAC (Buenrostro 2013) |
+| Hi-C / Micro-C / HiChIP | 1. Assays, formats, pairs, dietJuicer, QC · 2. Matrices and cooltools (notebook) · 3. Loops, differential, HiChIP | HFF Micro-C and mESC RAD21-depletion `.mcool` (cooltools test data); GM12878 Hi-C FASTQ subset (cluster) |
+| scRNA-seq | 1. Technology, formats, Cell Ranger, QC · 2. Clustering, integration, annotation · 3. Pseudobulk and composition | 10x pbmc_1k_v3 |
+| scATAC-seq | 1. Technology, formats, QC · 2. LSI, peaks, labels, motifs | 10x 10k PBMC ATAC v2 (chr22 fragments) |
+
+Every module ends with a **What to look out for** checklist: a good handout.

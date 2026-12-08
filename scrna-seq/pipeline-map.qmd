@@ -1,0 +1,69 @@
+# The scRNA-seq pipeline map and practice setup {#sec-sc-map}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Follow the path from FASTQ to annotated cell types and differential expression.
+- Know which steps happen on a cluster (Cell Ranger) and which in R (Seurat).
+- Set up the practice data.
+
+**Approximate time:** 20 min
+:::
+
+## The pipeline at a glance
+
+![scRNA-seq subway map: FASTQ to count matrix with Cell Ranger (or STARsolo, alevin-fry, kallisto|bustools), then QC, normalisation, clustering, annotation and pseudobulk differential expression in Seurat.](../img/scrna_subway.svg){fig-alt="Subway map: FASTQ through Cell Ranger count to a feature-barcode matrix; then QC (empty droplets, ambient RNA, doublets, metrics), normalisation, PCA, integration, clustering, UMAP, markers and annotation, and pseudobulk differential expression."}
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  FQ[("FASTQ R1 (barcode+UMI)<br/>R2 (cDNA)")] -->|"cellranger count<br/>(cluster)"| MTX[("feature-barcode<br/>matrix")]
+  MTX --> QC["QC: empty droplets, ambient RNA (SoupX),<br/>doublets (scDblFinder), nUMI / nGene / % mito"]
+  QC --> NORM["Normalise (LogNormalize / SCTransform),<br/>variable genes, scale, PCA"]
+  NORM --> INT["Integrate samples (Harmony, CCA/RPCA)<br/>if batches"]
+  INT --> CL["Neighbours → clusters → UMAP"]
+  CL --> ANN["Markers + annotation<br/>(manual, SingleR, Azimuth)"]
+  ANN --> DE["Pseudobulk DE (DESeq2),<br/>composition tests"]
+```
+
+| Stage | Where | Tool here | Alternatives |
+|---|---|---|---|
+| FASTQ → matrix | Cluster (Linux, 32–64 GB RAM) | **Cell Ranger** `count` | STARsolo, alevin-fry (simpleaf), kallisto\|bustools (kb-python) |
+| QC → annotation → DE | Laptop or cluster, **R** | **Seurat** v5 (+ SoupX, scDblFinder, SingleR, DESeq2) | scanpy (Python), Bioconductor (scran/scater) |
+
+Seurat in R is used here because it's widely taught and pairs with Signac for
+scATAC. The concepts transfer directly to scanpy.
+
+## Practice setup {#practice}
+
+**Data**: 10x Genomics' **pbmc_1k_v3**: ~1,200 human peripheral blood mononuclear
+cells, Chromium 3' v3. The download script gets Cell Ranger's filtered and raw
+matrices and its web summary (~50 MB); FASTQs (5.5 GB) are optional for running
+Cell Ranger yourself.
+
+```bash
+export WALK=~/omics-walkthru-practice; cd $WALK
+bash omics-walkthru/practice-data/get_singlecell_data.sh scrna practice_scrna          # add --full for FASTQs
+ls practice_scrna      # filtered_feature_bc_matrix/  raw_feature_bc_matrix/  pbmc_1k_v3_web_summary.html
+conda env create -f omics-walkthru/envs/singlecell-r.yml   # or install the R packages yourself (below)
+```
+
+In R (any R ≥ 4.3 / RStudio):
+
+```r
+install.packages(c("Seurat", "SoupX", "harmony", "patchwork"))
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install(c("scDblFinder", "SingleR", "celldex", "DESeq2"))
+setwd("~/omics-walkthru-practice/practice_scrna")
+```
+
+Open `pbmc_1k_v3_web_summary.html` in a browser now: the [Cell Ranger chapter](cellranger.qmd#the-web-summary)
+walks through it.
+
+::: {.callout-tip collapse="true"}
+## Phanstiel lab: Longleaf
+
+Cell Ranger is available as a module on Longleaf (`module avail cellranger`), and
+10x references are typically under `/proj/.../Reference/`. Run `cellranger count` with
+`sbatch` (it's a long, multi-core job), and the R analysis on OnDemand RStudio.
+:::

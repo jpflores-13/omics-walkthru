@@ -1,0 +1,42 @@
+# What to look out for: a Hi-C / Micro-C / HiChIP checklist {#sec-hic-red-flags}
+
+## Before sequencing
+
+- [ ] Enzyme and protocol recorded (MboI/DpnII, HindIII, Arima, MNase) ([Assays](assays.qmd))
+- [ ] Depth planned for the feature you want (loops need ~1 B Hi-C contacts)
+- [ ] ≥ 2 biological replicates; a shallow pilot checked first
+- [ ] HiChIP: matching ChIP peaks available, or plan to call them from HiChIP
+
+## Processing
+
+| Check | Where |
+|---|---|
+| BWA run with `-SP5M` (Juicer) or `-5SP -T0` (pairtools) | [Alignment](alignment-pairs.qmd) |
+| `site`, `site_file`, `ligation` match the enzyme (dietJuicer) | [dietJuicer](dietjuicer.qmd) |
+| Chromosome names consistent: FASTA, site file, chrom sizes, annotations | [Formats](formats.qmd) |
+| MAPQ ≥ 30 maps used for analysis (`_inter_30.hic`) | [dietJuicer](dietjuicer.qmd) |
+| `groupBy` merges only what should be one library | [dietJuicer](dietjuicer.qmd) |
+
+## Library quality
+
+| Check | Good | Red flag | Where |
+|---|---|---|---|
+| Valid contacts / sequenced pairs | > 50 % | < 40 % | [QC](qc.qmd) |
+| Duplicates at pilot depth | < 10 % | > 20 % | [QC](qc.qmd) |
+| Inter-chromosomal | 10–30 % | > 40 % | [QC](qc.qmd) |
+| Long-range cis (> 20 kb) | ≳ 30–40 % of contacts | Low, with high short-range | [QC](qc.qmd) |
+| Intra-fragment | < 10 % | High | [QC](qc.qmd) |
+| Library complexity estimate | ≫ planned depth | ≈ planned depth | [QC](qc.qmd) |
+| P(s) shape | Smooth; shoulder at ~100–300 kb | Odd bumps, very flat | [cooltools](cooltools.qmd) |
+
+## Analysis
+
+- [ ] Resolution supported by depth ([Matrices](matrices.qmd))
+- [ ] Balanced maps; normalisation stated (KR/SCALE/ICE)
+- [ ] Views by chromosome **arm**; E1 phased with GC ([cooltools](cooltools.qmd))
+- [ ] Loop caller, resolution and thresholds suited to the depth; list validated by
+      APA and CTCF convergence ([Loops](loops.qmd))
+- [ ] HiChIP loops called with a HiChIP-aware tool ([HiChIP](hichip.qmd))
+- [ ] Conditions compared at matched depth, with replicates and count-based tests
+      ([Differential](differential.qmd))
+- [ ] Same colour scale and normalisation in side-by-side maps

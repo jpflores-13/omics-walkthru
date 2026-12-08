@@ -1,0 +1,148 @@
+# ATAC quality control {#sec-atac-qc}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Read a fragment-size distribution and spot over/under-tagmentation.
+- Compute and interpret TSS enrichment, FRiP and chrM fraction.
+- Use the ENCODE ATAC thresholds, and know what each failure means.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["Peaks"] --> s3["Tracks + footprints"] --> s4["Differential + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s2,s3,s4 other;
+  class s1 here;
+```
+:::
+
+| Metric | What it asks | ENCODE guide |
+|---|---|---|
+| Fragment-size distribution | Is there an NFR peak and a nucleosome ladder? | Visible NFR and mono-nucleosome peaks |
+| **TSS enrichment** | Is signal concentrated at promoters vs. background? | hg38: < 5 concerning, 5–7 acceptable, > 7 ideal |
+| **FRiP** | What fraction of reads is in peaks? | > 0.2 acceptable, > 0.3 ideal |
+| chrM % | How many reads were wasted on mitochondria? | Lower is better (Omni-ATAC: < 10 %) |
+| Duplication, NRF, PBC | Library complexity | NRF > 0.9, PBC1 > 0.9, PBC2 > 3 |
+| Usable fragments | Depth after all filters | ≥ 25 M per replicate |
+
+## Fragment-size distribution {#fragment-size-distribution}
+
+```bash
+samtools view -f 66 sample_final.bam | awk '$9 > 0 && $9 <= 1000 {print $9}' \
+  | sort -n | uniq -c | awk '{print $2"\t"$1}' > sample_fraglen.tsv
+## or with deepTools
+bamPEFragmentSize -b sample_final.bam --histogram fraglen.png --maxFragmentLength 1000 -p 4
+```
+
+```
+count
+  │▇
+  │█▇
+  │█ ▆            ▃▄▃                       NFR peak (< 100 bp), with ~10 bp ripples,
+  │█  ▅▃        ▃▅▆▆▅▃                       then mono- (~200), di- (~400),
+  │█    ▃▂▁▂▂▃▄       ▃▂▁▁▁▂▂▂▃▂▂▁           tri-nucleosome (~600) humps
+  └──────────────────────────────────── fragment length (bp)
+   50  100      200          400        600
+```
+
+| Shape | Meaning |
+|---|---|
+| Clear NFR + ≥ 2 nucleosome humps | Good |
+| NFR only, humps missing | Over-tagmentation or degraded chromatin (dead cells) |
+| Weak NFR, mostly long fragments | Under-tagmentation (too many cells for the Tn5) |
+| Smooth, no structure | Background-dominated library; also check TSS enrichment |
+
+## TSS enrichment
+
+Pile up Tn5 cut sites in a window around every TSS. Divide by the signal in the
+flanks (e.g. the outer 100 bp at ±2 kb). The **peak height** of that ratio is the
+TSS enrichment score.
+
+```bash
+## with deepTools: profile of signal around TSSs
+bamCoverage -b sample_shifted.sorted.bam -o sample.bw --normalizeUsing CPM --binSize 10 -p 4   # Tn5-shifted BAM
+computeMatrix reference-point -S sample.bw -R $TSS -a 2000 -b 2000 --binSize 10 \
+  --referencePoint TSS -o tss.gz --skipZeros --missingDataAsZero -p 4
+plotProfile -m tss.gz -o tss_profile.png --outFileNameData tss_profile.tsv
+## score: centre value / mean of the outermost bins
+awk 'NR==3 {n=NF-2; for(i=3;i<=NF;i++) v[i-2]=$i;
+     flank=(v[1]+v[2]+v[3]+v[4]+v[5]+v[n]+v[n-1]+v[n-2]+v[n-3]+v[n-4])/10;
+     printf "TSS enrichment ~ %.1f\n", v[int(n/2)]/flank}' tss_profile.tsv
+```
+
+(This is an approximation. ataqv, ATACseqQC and the ENCODE pipeline compute
+TSS enrichment with slightly different windows; compare values only within one
+method.)
+
+**ataqv** computes all ATAC metrics at once and makes an interactive HTML:
+
+```bash
+ataqv --peak-file sample_peaks.narrowPeak --tss-file $TSS --excluded-region-file $BLACKLIST \
+      --metrics-file sample.ataqv.json.gz --mitochondrial-reference-name chrM human sample_nodup.bam
+mkarv ataqv_report sample.ataqv.json.gz
+```
+
+(Run ataqv on the BAM **before** chrM removal, with duplicates *marked* rather
+than removed, so it can report them.)
+
+## FRiP
+
+```bash
+total=$(samtools view -c -f 2 sample_final.bam)
+inpk=$(bedtools intersect -u -a sample_final.bam -b sample_peaks.narrowPeak | samtools view -c -f 2 -)
+echo "FRiP = $(echo "scale=3; $inpk / $total" | bc)"
+```
+
+## Try it
+
+```bash
+cd $WALK/work_atac
+for S in GM12878_ATAC_rep1 GM12878_ATAC_rep2; do
+  samtools view -f 66 ${S}_final.bam | awk '$9 > 0 && $9 <= 1000 {print $9}' \
+    | sort -n | uniq -c | awk '{print $2"\t"$1}' > ${S}_fraglen.tsv
+done
+bamPEFragmentSize -b GM12878_ATAC_rep1_final.bam GM12878_ATAC_rep2_final.bam \
+  --histogram fraglen.png --maxFragmentLength 1000 -p 4 --samplesLabel rep1 rep2
+```
+
+Open `fraglen.png`. Do you see the NFR peak and the first nucleosome hump?
+
+::: {.callout-warning}
+## Red flags
+
+| You see | Likely cause |
+|---|---|
+| TSS enrichment < 5 | Low signal-to-noise: dead cells, poor nuclei, over-digestion |
+| FRiP < 0.1 | Mostly background reads |
+| No nucleosome humps | Over-tagmentation or degraded DNA |
+| chrM > 50 % with Omni-ATAC | Nuclei prep problem (cytoplasm not removed) |
+| Very different fragment profiles between replicates | Different cell numbers / Tn5 ratios: expect batch-like differences |
+| TSS enrichment high but FRiP low | Very shallow data or poor peak calling |
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does a good ATAC library show ~10 bp ripples in short fragments?
+2. Library A: TSS enrichment 12, FRiP 0.35. Library B: TSS 4, FRiP 0.08. Which to resequence?
+3. Why run ataqv before removing chrM reads?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. DNA's helical turn (~10.5 bp) exposes one face of the DNA to Tn5 at regular
+   intervals on nucleosome surfaces.
+2. Neither should simply be resequenced: A is good; B is a poor library, and
+   more reads of it won't fix signal-to-noise. Remake B.
+3. chrM fraction is one of its metrics; after removal it would be zero.
+:::
+:::

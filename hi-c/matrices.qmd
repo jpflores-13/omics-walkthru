@@ -1,0 +1,161 @@
+# Contact matrices: binning, normalisation, viewing {#sec-hic-matrices}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain bins and resolution, and choose a resolution for your depth.
+- Know why Hi-C maps are normalised (balanced) and what KR, VC, SCALE and ICE do.
+- Read observed, expected and observed/expected maps; view maps in Juicebox,
+  HiGlass and plotgardener.
+
+**Approximate time:** 45 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + pairs"] --> s1["dietJuicer"] --> s2["QC"] --> s3["Matrices"] --> s4["cooltools"] --> s5["Loops"] --> s6["Differential"] --> s7["HiChIP"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s4,s5,s6,s7 other;
+  class s3 here;
+```
+:::
+
+## From contacts to a matrix
+
+Cut the genome into equal **bins** (e.g. 10 kb). Count contacts between every
+pair of bins → a symmetric matrix. The bin size is the **resolution**.
+
+```
+          bin1 bin2 bin3 bin4
+   bin1 [  980  410  120   60 ]
+   bin2 [  410 1020  390  140 ]      diagonal = contacts within a bin (very high)
+   bin3 [  120  390  990  420 ]      falls off with distance from the diagonal
+   bin4 [   60  140  420 1010 ]
+```
+
+### Which resolution?
+
+Rao et al. defined the **map resolution** as the smallest bin size at which
+≥ 80 % of bins have ≥ 1,000 contacts. Rough guide for human:
+
+| Valid contacts | Usable resolution | Good for |
+|---|---|---|
+| 100 M | 25–50 kb | Compartments, large TADs |
+| 500 M | 10 kb | TADs, insulation, strong loops |
+| 1–2 B | 5 kb | Loops |
+| 3+ B | 1–2 kb | Fine loops, stripes (Micro-C reaches this with less) |
+
+Using a finer resolution than the data support gives a speckled map of zeros and
+ones, and loop callers then find noise.
+
+## Why normalise ("balance")?
+
+Some bins get more contacts for technical reasons: more restriction sites,
+GC content, mappability, copy number. Balancing assumes **every bin should have
+the same total visibility** and finds a factor per bin so that row (and column)
+sums become equal. Then `balanced[i, j] = raw[i, j] × w[i] × w[j]`.
+
+| Method | Tool | Notes |
+|---|---|---|
+| **ICE** (iterative correction) | `cooler balance` | Iterates until rows sum to the same; masks low-coverage bins (`--mad-max`, `--min-nnz`, `--ignore-diags`) |
+| **KR** (Knight–Ruiz) | Juicer | Matrix balancing like ICE, faster; can fail (no vector) on very sparse chromosomes |
+| **VC** / VC_SQRT (vanilla coverage) | Juicer | Divide by row coverage (once); fast, approximate |
+| **SCALE** | Juicer Tools 2.x | Improved balancing that works on more chromosomes; the default in newer Juicebox |
+
+KR, SCALE and ICE give very similar maps. **Always state which normalisation and
+which resolution** a figure or loop list used.
+
+```bash
+cooler balance -p 8 sample.mcool::resolutions/10000        # adds the 'weight' column
+cooler balance --ignore-diags 2 --mad-max 5 --min-nnz 10 -p 8 sample.cool
+```
+
+## Observed, expected, observed / expected
+
+Contact frequency drops steeply with distance, so most of any map's contrast is
+just "close things touch more". The **expected** value for a pair of bins is the
+average contact frequency at that distance (per chromosome arm). **Observed /
+expected (O/E)** shows what's *more* or *less* than typical for the distance:
+compartments (plaid pattern) and loops stand out.
+
+```bash
+java -jar juicer_tools.jar dump oe KR sample_inter_30.hic chr2 chr2 BP 250000 chr2_oe_250kb.txt
+```
+
+In cooltools, `expected_cis` computes the expected curve ([cooltools](cooltools.qmd#ps-the-contact-decay-curve)).
+
+## Viewing maps
+
+| Tool | Input | Notes |
+|---|---|---|
+| **Juicebox** (desktop / web) | `.hic` | Zoom from genome to kb; switch normalisation (KR/VC/SCALE/None) and observed/O-E; overlay loop and domain lists (2D annotations) |
+| **HiGlass** | `.mcool` (+ bigWig, BED) | Web-based, synced views; via `higlass-manage` or resgen.io |
+| **plotgardener** (R) | `.hic`, `.mcool` | Publication figures: maps, triangles, loops, tracks and genes on one page (Phanstiel lab) |
+| cooltools / matplotlib | `.mcool` | Python notebooks |
+
+```r
+library(plotgardener)
+pageCreate(width = 6, height = 4, default.units = "inches")
+hic <- plotHicSquare(data = "sample_inter_30.hic", chrom = "chr2", chromstart = 10e6, chromend = 12e6,
+                     resolution = 10000, norm = "KR", x = 0.5, y = 0.5, width = 3, height = 3)
+annoHeatmapLegend(plot = hic, x = 3.6, y = 0.5, width = 0.12, height = 1.2)
+plotGenes(chrom = "chr2", chromstart = 10e6, chromend = 12e6, assembly = "hg38", x = 0.5, y = 3.55, width = 3, height = 0.4)
+```
+
+(`plotHicTriangle` and `plotHicRectangle` draw the half-matrix views; `annoPixels`
+overlays loops.)
+
+## Try it
+
+```python
+## python (or a Jupyter notebook): conda activate hic; cd $WALK/practice_hic
+import cooler, numpy as np, matplotlib.pyplot as plt
+import cooltools.lib.plotting          # registers the 'fall' colour map used for Hi-C
+print(cooler.fileops.list_coolers("test.mcool"))            # available resolutions
+clr = cooler.Cooler("test.mcool::resolutions/100000")
+print(clr.chromnames, clr.info["sum"])                      # chromosomes, total contacts
+raw = clr.matrix(balance=False).fetch("chr2")
+bal = clr.matrix(balance=True).fetch("chr2")
+fig, ax = plt.subplots(1, 2, figsize=(10, 5))
+ax[0].matshow(np.log10(raw + 1), cmap="fall"); ax[0].set_title("raw")
+ax[1].matshow(np.log10(bal), cmap="fall"); ax[1].set_title("balanced (ICE)")
+plt.savefig("chr2_raw_vs_balanced.png", dpi=150)
+```
+
+Then zoom: `clr = cooler.Cooler("test.mcool::resolutions/10000")` and
+`fetch("chr2:10,000,000-14,000,000")`. Do you see TAD squares? Loops?
+
+::: {.callout-warning}
+## What to look out for
+
+- **Too fine a resolution** for the depth: speckled maps, unstable features.
+- **Raw maps compared between samples**: depth and coverage biases differ; use
+  balanced maps (and match depth for comparisons).
+- **NaN stripes** in balanced maps: bins masked as low-coverage (repeats,
+  centromeres, deletions). Normal, but check they aren't hiding your locus.
+- **KR missing** for a chromosome: too sparse to balance; use SCALE or VC.
+- **Colour scales**: log scale, and the same limits when comparing panels.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why is the matrix symmetric?
+2. What assumption does balancing make?
+3. What does an O/E value of 2 mean?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. A contact between bins i and j is the same as between j and i.
+2. That every bin should be equally "visible" to Hi-C, so differences in total
+   coverage are technical.
+3. Twice as many contacts as typical for bins that distance apart.
+:::
+:::

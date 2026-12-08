@@ -1,0 +1,119 @@
+# Hi-C, Micro-C and HiChIP: what they measure {#sec-hic-assays}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how proximity ligation turns 3D contacts into read pairs.
+- Tell Hi-C, in situ Hi-C, Micro-C, HiChIP/PLAC-seq and Capture-C apart.
+- Name the 3D features you can find (compartments, TADs, loops, stripes) and the
+  resolution and depth each needs.
+
+**Approximate time:** 40 min
+:::
+
+## Proximity ligation in five steps
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["Crosslink<br/>(formaldehyde)"] --> B["Cut DNA<br/>(restriction enzyme<br/>or MNase)"] --> C["Fill ends with<br/>biotin, ligate<br/>nearby ends"] --> D["Shear, pull down<br/>biotin junctions"] --> E["Paired-end<br/>sequencing"]
+```
+
+1. **Crosslink**: freeze 3D contacts in place.
+2. **Cut**: a restriction enzyme (Hi-C) or MNase (Micro-C) fragments the DNA.
+3. **Ligate**: ends that are close **in 3D** get joined, even if they're far apart
+   (or on different chromosomes) in the linear genome. A **biotin** mark labels
+   the junction.
+4. **Enrich** junction-containing fragments with streptavidin.
+5. **Sequence paired-end**: read 1 lands on one side of the junction, read 2 on
+   the other. **Each read pair = one contact** between two genome positions.
+
+```
+genome:   ──────A──────────────────────────────────B──────
+3D:              A ⟷ B touch
+read pair:  R1 →A│B← R2          ("A contacts B")
+```
+
+## The assays
+
+| Assay | Cut with | Resolution limit | Notes | Processed with |
+|---|---|---|---|---|
+| **Hi-C** (dilution, 2009) | HindIII (6-cutter) | ~10–40 kb | Historical | Juicer, HiC-Pro |
+| **in situ Hi-C** (Rao 2014) | MboI / DpnII (4-cutter, `^GATC`) | ~1–5 kb | Ligation inside nuclei; the standard for years | Juicer / **dietJuicer** |
+| **Arima Hi-C** | Multiple enzymes (`^GATC`, `G^ANTC`) | ~1 kb | Commercial kit, more uniform cutting | Juicer (`site none` or Arima sites), pairtools |
+| **Micro-C** | **MNase** (cuts between nucleosomes) | ~100–200 bp (nucleosome) | Sharpest loops and boundaries; no restriction sites | pairtools + cooler (**MicroCPipe**), Juicer `site none` |
+| **HiChIP / PLAC-seq** | Restriction enzyme + **ChIP** of a protein (H3K27ac, CTCF, cohesin) | 5–10 kb at anchors | Contacts **anchored at bound sites**; far fewer reads needed | HiC-Pro / Juicer / pairtools, then **FitHiChIP**, hichipper |
+| **Capture-C / Capture Hi-C** | Restriction + oligo capture of chosen regions | Restriction-fragment | Contacts of **selected** promoters/regions | CHiCAGO, capC-MAP |
+
+## What you can see, and what it needs
+
+```
+contact map of one chromosome region (darker = more contacts)
+
+ ███▓▒░·       compartments: plaid / checkerboard pattern at Mb scale (A = active, B = inactive)
+ ▓██▓▒░·
+ ▒▓██▓▒░       TADs: squares along the diagonal, 100 kb – 2 Mb
+ ░▒▓██▓▒       loops: dots at the corners of TADs (CTCF–CTCF, convergent motifs)
+ ·░▒▓██▓       stripes: lines from one anchor (loop extrusion in progress)
+```
+
+| Feature | Biology | Bin size | Reads needed (human, rule of thumb) |
+|---|---|---|---|
+| A/B compartments | Active vs inactive chromatin segregate | 50–250 kb | ~100 M contacts |
+| TADs / insulation | Domains bounded by CTCF/cohesin | 10–50 kb | 200–500 M |
+| **Loops** | Cohesin extrusion stalled at convergent CTCF sites; also E–P contacts | **1–10 kb** | **0.5–2 B** (Hi-C); fewer for Micro-C at strong sites |
+| Stripes | One-sided extrusion | 5–10 kb | ~1 B |
+
+"Contacts" here means valid, deduplicated read pairs. **Depth is the limiting
+factor** for loops: they're small, faint features, and you need many contacts per
+5 kb × 5 kb pixel.
+
+## Two ideas behind most analyses
+
+- **Contact frequency falls with distance.** Two loci 10 kb apart touch far more
+  often than loci 1 Mb apart, roughly following a power law P(s) ∝ s^−1 at the
+  scale of a megabase. Every feature is judged **relative to this expected decay**
+  (observed / expected).
+- **Loop extrusion.** Cohesin extrudes DNA loops until it meets CTCF bound in
+  convergent orientation. That explains TADs, corner loops and stripes, and why
+  degrading CTCF or cohesin erases them (the [cooltools practice data](cooltools.qmd)
+  shows this).
+
+## Experimental design
+
+| Choice | Recommendation |
+|---|---|
+| Replicates | ≥ 2 biological replicates; merge them into a "mega" map for loop calling, keep them separate for differential tests |
+| Depth | Decide by feature (table above); sequence a pilot (~20 M pairs) first to check quality |
+| Read length | 2 × 100–150 bp helps reads span the junction (chimeric reads are informative) |
+| Cells | 1–5 M (in situ Hi-C); Micro-C similar; HiChIP fewer reads, more cells for the ChIP |
+| Enzyme | Record it: restriction-site files and ligation motifs depend on it |
+
+::: {.callout-warning}
+## What to look out for at the design stage
+
+- **Under-crosslinking / poor ligation** → many unligated "dangling ends" and
+  short-range pairs; check a pilot before sequencing deep.
+- **Expecting loops from 100 M reads** of Hi-C: not enough. Pick the question to fit the depth.
+- **Mixing enzymes** between replicates (e.g. MboI and Arima): different biases;
+  keep them separate or analyse carefully.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does each read pair represent a 3D contact?
+2. Why does Micro-C reach higher resolution than restriction-enzyme Hi-C?
+3. You have 300 M valid pairs of in situ Hi-C. Compartments, TADs or loops?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The two reads come from DNA ends that were ligated together because they were
+   physically close in the nucleus.
+2. MNase cuts at every linker between nucleosomes (~every 200 bp), while restriction
+   sites are spaced unevenly and further apart.
+3. Compartments and TADs confidently; loops only the strongest ones. Deeper data
+   or merged replicates for loops.
+:::
+:::

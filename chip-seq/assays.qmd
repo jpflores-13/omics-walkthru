@@ -1,0 +1,155 @@
+# ChIP-seq, CUT&RUN and CUT&Tag: what they measure {#sec-chip-assays}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how ChIP-seq, CUT&RUN and CUT&Tag find where a protein sits on DNA.
+- Predict what the signal looks like for a transcription factor vs a histone mark.
+- Choose the right **control** (input, IgG, none) and **spike-in** for an experiment.
+- Plan replicates and sequencing depth before you start.
+
+**Approximate time:** 40 min
+:::
+
+## The question all three answer
+
+*Where in the genome is my protein (or histone modification)?* All three
+assays enrich the DNA fragments that were bound by a protein, sequence them,
+and pile the reads back onto the genome. Places where reads pile up are
+**peaks**: candidate binding sites.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["Cells"] --> B["Enrich DNA bound by<br/>your protein"] --> C["Sequence the<br/>fragments"] --> D["Align to genome"] --> E["Pile-up = peak<br/>= binding site"]
+```
+
+## Three ways to enrich
+
+| | **ChIP-seq** | **CUT&RUN** | **CUT&Tag** |
+|---|---|---|---|
+| Full name | Chromatin ImmunoPrecipitation | Cleavage Under Targets & Release Using Nuclease | Cleavage Under Targets & Tagmentation |
+| How DNA is cut | Sonication (or MNase) of **all** chromatin | Antibody-tethered **MNase** cuts next to the protein | Antibody-tethered **Tn5** cuts **and** adds adapters next to the protein |
+| Crosslinking | Usually formaldehyde | Usually none (native) | Usually none (native) |
+| Cells needed | 10⁵–10⁷ | 10³–10⁵ | 10²–10⁵ |
+| Reads needed | 20–40 M | 3–8 M | 2–5 M |
+| Background | High (all chromatin is in the tube) | Low | Very low |
+| Control | **Input** (sonicated chromatin, no antibody) | IgG, or none | IgG, or none |
+| Best for | TFs and marks; most published data | TFs and marks | Histone marks; abundant chromatin proteins |
+| Typical pipeline | bagPipes ChIPpipe, nf-core/chipseq, ENCODE | nf-core/cutandrun, CUT&RUNTools | nf-core/cutandrun, Henikoff lab tutorial |
+
+**The practical consequence:** ChIP-seq has lots of background reads
+everywhere, so it needs deep sequencing and an input control to tell signal
+from noise. CUT&RUN and CUT&Tag cut *only* near the target, so most reads are
+signal. You need far fewer reads, but the low background also makes
+**duplicates** and **contaminating DNA** (e.g. *E. coli* from the enzyme prep) a
+bigger share of what you see.
+
+## What the signal looks like
+
+```
+Transcription factor (CTCF):        sharp, ~200-500 bp, strong
+   ___▲___________▲▲____________________▲_______
+Active histone mark (H3K4me3):      at promoters, 1-5 kb
+   ___▟██▙_______________▟███▙__________________
+Repressive mark (H3K27me3):         broad domains, 10-100+ kb, low
+   ___▁▂▂▃▃▃▂▃▃▃▃▂▂▂▃▃▃▃▃▂▂▁_____________________
+```
+
+| Target type | Shape | Peak-caller mode | Examples |
+|---|---|---|---|
+| Transcription factor, insulator | **Narrow** point peaks | MACS narrow (default), SEACR stringent | CTCF, RAD21, FOS, NFKB1 |
+| Promoter / enhancer marks | Narrow-to-medium | MACS narrow, or broad | H3K4me3, H3K27ac, H3K9ac |
+| Gene-body / repressive marks | **Broad** domains | MACS `--broad`, SEACR relaxed, or domain callers | H3K27me3, H3K36me3, H3K9me3, H3K79me2 |
+
+Knowing which kind you have decides almost every later choice: peak caller,
+QC thresholds, how many reads, which control.
+
+## Controls
+
+**Input (ChIP-seq).** Chromatin that went through crosslinking and sonication
+but **no antibody**. It captures everything that makes background uneven:
+open chromatin shears more easily, some regions are amplified in your cell line,
+some regions map badly. MACS compares ChIP to input at each location; a peak
+must stand out above the *local* input level.
+
+**IgG (CUT&RUN / CUT&Tag).** A non-specific antibody. Because background is
+so low, IgG libraries are tiny and patchy. They're useful for spotting
+"hyper-accessible" artifact regions, but many labs call peaks without a control
+(SEACR with a numeric threshold) or with IgG only as a sanity check.
+
+**No control at all.** MACS can run without one, using a genome-wide background
+estimate. It works for strong TF peaks but gives more false positives in
+regions that are open or amplified. bagPipes ChIPpipe currently calls peaks
+this way ([Peak calling](peak-calling.qmd#what-bagpipes-runs)).
+
+::: {.callout-important}
+## One input per condition, sequenced as deep as the ChIP
+
+A good input comes from the **same cells, same condition, same day**, and is
+sequenced to at least the depth of the ChIP. A shallow or mismatched input can
+create or hide peaks.
+:::
+
+## Spike-ins: when "less binding everywhere" is the answer
+
+Normal normalisation (reads per million) assumes the **total** amount of your
+target is the same in every sample. If a drug removes H3K27me3 globally, every
+library is still scaled to the same total, and the loss disappears. A
+**spike-in** fixes this: a fixed amount of foreign chromatin (*Drosophila*
+for ChIP; *E. coli* carry-over DNA, or added yeast/fly DNA, for CUT&RUN/Tag) is
+added to each sample, and you scale by the reads that map to it.
+
+| Situation | Spike-in? |
+|---|---|
+| Comparing a TF's binding sites between cell types | Usually not needed |
+| Inhibitor / degron that changes a mark **globally** | **Yes** |
+| CUT&Tag with very different yields between samples | Helpful |
+
+## Replicates and depth
+
+- **At least two biological replicates** per condition. ENCODE requires two;
+  IDR and differential tools need them.
+- **Depth** (uniquely mapped, deduplicated fragments):
+
+| Assay / target | Recommended |
+|---|---|
+| ChIP-seq TF (ENCODE) | ≥ 20 M usable fragments per replicate |
+| ChIP-seq broad histone (ENCODE) | ≥ 45 M |
+| CUT&RUN | 5–10 M |
+| CUT&Tag | 2–5 M (more reads mostly add duplicates) |
+
+- Sequence **paired-end** if you can: you learn the true fragment length, which
+  helps peak calling, CUT&Tag QC and duplicate detection.
+
+::: {.callout-warning}
+## What to look out for at the design stage
+
+- **Antibody quality** decides everything. Use ChIP-grade / CUT&Tag-validated
+  antibodies; check the vendor's and ENCODE's validation data.
+- **Unequal cell numbers** between conditions → unequal yields; consider a spike-in.
+- **Batches**: process conditions side by side; put replicate 1 of every
+  condition in the same batch.
+- **Inputs from a different cell line or condition** than the ChIP: don't.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. You want H3K27me3 domains in 5,000 sorted cells. Which assay?
+2. Why does ChIP-seq need deeper sequencing than CUT&Tag?
+3. A drug halves H3K27ac everywhere. Without a spike-in, what will your
+   normalised tracks show?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. CUT&Tag (or CUT&RUN): they work with few cells, and CUT&Tag is excellent
+   for histone marks.
+2. Most ChIP reads are background from all chromatin, so you need many reads to
+   see the enriched regions above it. CUT&Tag reads come almost only from
+   near the target.
+3. Roughly no change. Reads-per-million scaling forces every sample to the same
+   total, so a global decrease is normalised away.
+:::
+:::

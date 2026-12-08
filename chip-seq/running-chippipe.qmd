@@ -1,0 +1,99 @@
+# Running bagPipes ChIPpipe {#sec-chippipe}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Fill in ChIPpipe's samplesheet and config, run it, and find each output.
+- Know the settings you must check before every run.
+- Add the steps ChIPpipe doesn't do.
+
+**Approximate time:** 30 min (plus run time)
+:::
+
+ChIPpipe works like RNApipe ([Running the pipeline](../rna-seq/running-rnapipe.qmd)):
+a SLURM cluster with modules, a tab-separated samplesheet, a YAML config, and one
+`sbatch` command. Only the differences are covered here.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  A["samplesheet<br/>ChIPsamplesheet.txt"] --> C["sbatch ChIPpipe.sh"]
+  B["config<br/>config/ChIPconfig.yaml"] --> C
+  C --> L{"ChIPpipeLauncher:<br/>paired? mergeBy?"}
+  L -->|"paired, no merge"| S1["ChIPpipe.snakefile"]
+  L -->|"paired, merge"| S2["ChIPpipeMerged.snakefile"]
+  L -->|"single-end"| S3["ChIPpipeSE / MergedSE"]
+```
+
+## 1. Samplesheet
+
+Same idea as RNApipe: one row per pair of FASTQs, metadata columns plus `Read1`,
+`Read2`, `Sequencing_Directory`. For single-end data, set `paired: False` and use
+the format of `ChIPsamplesheetSE.txt` (no `Read2`).
+
+**Put inputs in the samplesheet too** if you want their BAMs, tracks and QC.
+Note that ChIPpipe will also call (meaningless) peaks on them, and they'll enter
+the merged count table. Many users run inputs as a separate ChIPpipe run instead.
+
+## 2. Config: what to check every time
+
+```yaml
+samplesheet: 'ChIPsamplesheet.txt'
+paired: True
+fileNamesFrom: ['Project', 'Cell_Type', 'Target', 'Treatment', 'Time', 'Bio_Rep', 'Tech_Rep']
+mergeBy: ['Project', 'Cell_Type', 'Target', 'Treatment', 'Time']
+bwamem: '/path/to/bwa/index/hg38.fa'
+```
+
+| Key | Check |
+|---|---|
+| `fileNamesFrom`, `mergeBy` | Every column named must **exist** in the samplesheet. The shipped config lists `Genotype`, which the shipped samplesheet doesn't have: edit one of them |
+| `paired` | ⚠ The launcher compares `config['paired'] == 'True'` (a **string**), but YAML reads `True` as a true/false value, so the comparison is false and the **single-end** branch runs. Write `paired: 'True'` (in quotes) until this is fixed in bagPipes. To check a finished run: `grep 'paired in sequencing' output/align/*_stats.txt` should not be 0 |
+| `bwamem` | All reference lines are commented out in `main`: set one, and use the **BWA** index prefix |
+| Species | MACS's `-g hs` is hard-coded in the Snakefiles: edit to `mm` for mouse |
+| `mergeBy` | With merging on, peaks are called on **merged** replicates only |
+
+## 3. Run and watch
+
+```bash
+sbatch ChIPpipe.sh
+squeue -u $USER
+tail -f ChIPpipe-*.out
+```
+
+## 4. Outputs
+
+```
+output/
+├── {runName}_ChIPpipeSamplesheet.txt
+├── QC/{runName}_multiqc_report.html
+├── align/{sample}_nodups_sorted.bam(.bai), _stats.txt, _dup_metrics.txt
+├── signal/{sample}.bw                       # raw counts, 50 bp bins
+├── mergeAlign/, mergeSignal/                # with mergeBy
+├── peaks/{sample or mergeName}_peaks.narrowPeak, _summits.bed, _peaks.xls,
+│        _treat_pileup.bdg (SPMR)
+└── peaks/{runName}_peakCounts.tsv           # merged peaks x samples
+```
+
+## 5. What to add afterwards
+
+| Step | How | Chapter |
+|---|---|---|
+| Peaks **with input** | `macs2 callpeak -t ChIP.bam -c input.bam -f BAMPE ...` on ChIPpipe's BAMs | [Peak calling](peak-calling.qmd) |
+| Blacklist filter | `bedtools intersect -v` on peaks | [Formats](formats.qmd#the-blacklist) |
+| ChIP QC | fingerprint, FRiP, cross-correlation | [QC](qc.qmd) |
+| Normalised tracks | `bamCoverage --normalizeUsing CPM` / `bamCompare` | [Tracks](tracks.qmd) |
+| Reproducibility | IDR / overlap per replicate | [Replicates](replicates.qmd) |
+| Differential binding | DESeq2 on `peakCounts.tsv` | [Differential binding](differential.qmd) |
+| CUT&Tag | SEACR on fragment bedGraphs, spike-in scaling | [CUT&RUN/Tag](cutrun-cuttag.qmd) |
+
+::: {.callout-tip}
+## Exercise
+
+On the practice data (or your own), run ChIPpipe with `mergeBy: ''`, then:
+
+1. Compare the number of peaks ChIPpipe calls for CTCF rep1 with your
+   with-input MACS call from [Peak calling](peak-calling.qmd#try-it).
+2. What fraction of ChIPpipe's peaks overlap the blacklist?
+3. Compute FRiP for each sample from ChIPpipe's BAM and peaks.
+:::

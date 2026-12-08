@@ -1,0 +1,209 @@
+# The files of a Hi-C analysis {#sec-hic-formats}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Read a Juicer `merged_nodups` line and a 4DN `.pairs` line column by column.
+- Explain what's inside a `.hic` and a `.cool`/`.mcool`, and how to convert between them.
+- Read a loop list (BEDPE) and a restriction-site file.
+
+**Approximate time:** 40 min
+:::
+
+Hi-C has **two families** of files: the Juicer family (`merged_nodups.txt`,
+`.hic`) and the 4DN / open2c family (`.pairs`, `.cool`, `.mcool`). They hold the
+same information; tools usually want one or the other.
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  BAM[("SAM/BAM<br/>chimeric alignments")] --> MND[("merged_nodups.txt<br/>(Juicer)")]
+  BAM --> PAIRS[(".pairs<br/>(pairtools)")]
+  MND -->|"juicer_tools pre"| HIC[(".hic")]
+  PAIRS -->|"juicer_tools pre"| HIC
+  PAIRS -->|"cooler cload pairs"| COOL[(".cool")]
+  COOL -->|"cooler zoomify"| MCOOL[(".mcool")]
+  HIC -->|"hic2cool"| MCOOL
+  HIC --> LOOPS[("loops .bedpe")]
+  MCOOL --> LOOPS
+```
+
+## Juicer `merged_nodups.txt`
+
+One line per valid, deduplicated contact. dietJuicer writes it as
+`{group}_dedup_merged_nodups.txt.gz`. The **long format** has 16 columns:
+
+```
+0 chr1 10093 0 16 chr1 87654 154 60 100M ACGT... 60 100M TTGA... readname1 readname2
+```
+
+| # | Column | Meaning |
+|---|---|---|
+| 1 | str1 | Strand of read 1: `0` = forward, anything else (`16`) = reverse |
+| 2–3 | chr1, pos1 | Position of read 1 (1-based) |
+| 4 | frag1 | Restriction fragment index of read 1 (0 if `site none`) |
+| 5–8 | str2, chr2, pos2, frag2 | The same for read 2 |
+| 9 | mapq1 | Mapping quality of read 1 |
+| 10–11 | cigar1, sequence1 | |
+| 12 | mapq2 | |
+| 13–14 | cigar2, sequence2 | |
+| 15–16 | readname1, readname2 | |
+
+Pairs are written so that chr1 ≤ chr2 (and pos1 ≤ pos2 on the same chromosome):
+the matrix is symmetric, so only the upper triangle is stored. `juicer_tools pre`
+also accepts a **short format**: `str1 chr1 pos1 frag1 str2 chr2 pos2 frag2 [score]`.
+
+```bash
+zcat group_dedup_merged_nodups.txt.gz | head -2 | cut -d' ' -f1-9
+zcat group_dedup_merged_nodups.txt.gz | awk '$2 != $6' | wc -l     # inter-chromosomal contacts
+zcat group_dedup_merged_nodups.txt.gz | awk '$9 >= 30 && $12 >= 30' | wc -l   # both MAPQ >= 30
+```
+
+Juicer's other outputs: `dups.txt` (duplicates), `opt_dups.txt` (optical duplicates),
+`inter.txt` / `inter_30.txt` (statistics at MAPQ ≥ 1 / ≥ 30, see [QC](qc.qmd)) and
+`inter_hists.m` / `inter_30_hists.m` (histograms for Juicebox's statistics tab).
+
+## 4DN `.pairs` (pairtools) {#pairs-format}
+
+A tab-separated text file with a header:
+
+```
+## pairs format v1.0
+#sorted: chr1-chr2-pos1-pos2
+#shape: upper triangle
+#chromsize: chr1 248956422
+...
+#columns: readID chrom1 pos1 chrom2 pos2 strand1 strand2 pair_type
+read001  chr1  10093  chr1  87654  +  -  UU
+read002  chr1  10220  chr5  554012 -  +  UU
+```
+
+| Column | Meaning |
+|---|---|
+| readID | Read name (often replaced by `.` to save space) |
+| chrom1, pos1, chrom2, pos2 | The two contact positions (5' ends of the alignments) |
+| strand1, strand2 | `+` / `−` |
+| pair_type | How pairtools classified it (below) |
+
+| pair_type | Meaning | Kept as a contact? |
+|---|---|---|
+| `UU` | Both sides **u**niquely mapped | **Yes** |
+| `UR`, `RU` | Unique + "rescued" (a chimeric read whose other side matches the mate) | **Yes** |
+| `NN`, `NM`, `MM` | One or both sides unmapped (**N**) or multi-mapped (**M**) | No |
+| `WW` | "Walk": a read with more than one ligation junction | No (by default) |
+| `DD` | **D**uplicate | No |
+
+Extra columns (e.g. `mapq1 mapq2`, `pos51 pos52`) can be added with `pairtools parse --add-columns`.
+Indexed `.pairs.gz` files can be queried by region with `pairix`.
+
+## `.hic` (Juicer)
+
+A single **binary** file holding the contact matrix at many resolutions (e.g.
+2.5 Mb down to 1 kb, plus restriction-fragment resolutions), several
+**normalisation vectors** (KR, VC, VC_SQRT, SCALE), and the genome's chromosome list.
+
+| Use | Tool |
+|---|---|
+| Browse | **Juicebox** (desktop or web), HiGlass (after conversion) |
+| Extract a matrix in Python / R | `hicstraw` (Python), `strawr` (R), `plotgardener` (R) |
+| Loops, domains | `juicer_tools hiccups`, `arrowhead`, SIP, Mustache |
+
+```bash
+java -jar juicer_tools.jar dump observed KR group_inter_30.hic chr1:1000000:2000000 chr1:1000000:2000000 BP 10000 out.txt
+```
+
+(`dump <observed|oe|expected|norm> <NONE|KR|VC|SCALE> file chrA[:start:end] chrB[:start:end] BP <binsize> out`.)
+
+## `.cool` and `.mcool` (cooler)
+
+**HDF5** files (a binary format with folders and tables inside). A `.cool` holds
+one resolution; an `.mcool` holds many, under `/resolutions/<binsize>/`.
+
+```
+test.mcool
+└── resolutions/
+    ├── 1000/   chroms/  (name, length)
+    │           bins/    (chrom, start, end, weight)     ← weight = balancing factor
+    │           pixels/  (bin1_id, bin2_id, count)       ← only non-zero, upper triangle
+    │           indexes/
+    ├── 5000/ ...
+    └── 10000/ ...
+```
+
+```bash
+cooler ls test.mcool                         # list resolutions
+cooler info test.mcool::resolutions/10000    # metadata (genome, number of contacts, ...)
+cooler dump --join -r chr2:10,000,000-11,000,000 test.mcool::resolutions/10000 | head
+cooler dump -t bins test.mcool::resolutions/10000 | head      # see the 'weight' column
+```
+
+In Python: `clr = cooler.Cooler("test.mcool::resolutions/10000")`, then
+`clr.matrix(balance=True).fetch("chr2:10M-11M")`.
+
+### Converting
+
+```bash
+hic2cool convert group_inter_30.hic group.mcool -r 0      # .hic -> .mcool, all resolutions
+## .pairs -> .hic: recent Juicer Tools versions read 4DN pairs files directly
+java -jar juicer_tools.jar pre sample.pairs.gz sample.hic hg38.chrom.sizes
+```
+
+Conversions keep raw counts; balancing weights may need recomputing (`cooler balance`).
+
+## Loop lists (BEDPE)
+
+Loops are pairs of regions: BEDPE, 6 coordinate columns plus extras.
+
+```
+chr1  1000000  1005000  chr1  1200000  1205000  ...
+```
+
+| # | Column |
+|---|---|
+| 1–3 | chrom1, start1, end1: anchor 1 |
+| 4–6 | chrom2, start2, end2: anchor 2 |
+| 7+ | Caller-specific: HiCCUPS adds color, observed, expected (BL, donut, H, V), FDRs, centroid and radius; SIP adds APA values; Mustache adds FDR and detection scale |
+
+HiCCUPS' final list is `merged_loops.bedpe` (with a header line starting `#`).
+**Coordinates can be 0- or 1-based depending on the caller**: check before
+intersecting with peaks.
+
+## Restriction-site files and chromosome sizes
+
+Juicer's `restriction_sites/hg38_MboI.txt` has one line per chromosome: its name,
+then the positions of every cut site, space-separated, ending with the chromosome
+length. dietJuicer uses it to assign reads to fragments (`fragment.pl`) and for
+QC statistics. **Chromosome names must match the BWA index** (`chr1` vs `1`).
+Make your own with Juicer's `generate_site_positions.py`.
+
+`chrom.sizes`: two columns, name and length; defines which chromosomes go into
+the `.hic`. Keep only the chromosomes you want (often chr1–22, X, Y).
+
+::: {.callout-warning}
+## What to look out for
+
+- **`chr1` vs `1`** between FASTA, restriction sites, chrom sizes and annotations:
+  silent empty results or Juicer errors.
+- **Balanced vs raw** values: cooler's `balance=True` and Juicer's `KR` are
+  normalised; `NONE`/raw counts are not. Know which you're plotting.
+- **Huge files**: a deep `merged_nodups` is hundreds of GB uncompressed. Keep it
+  gzipped; delete intermediate SAMs.
+- **0-/1-based loop coordinates** differ between callers.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. In `merged_nodups`, what do columns 1 and 5 equal to `16` mean?
+2. Why do `.cool` files store only non-zero pixels in the upper triangle?
+3. You have a `.hic` but want to use cooltools. What do you run?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Both reads aligned to the reverse strand.
+2. The matrix is symmetric (A–B = B–A), and most pixels are zero; storing only
+   non-zero upper-triangle pixels saves huge amounts of space.
+3. `hic2cool convert file.hic file.mcool -r 0`, then balance with `cooler balance` if needed.
+:::
+:::

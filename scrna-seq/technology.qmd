@@ -1,0 +1,104 @@
+# Single-cell and single-nucleus RNA-seq: how it works {#sec-sc-technology}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Explain how droplets, **cell barcodes** and **UMIs** let one library hold thousands of cells.
+- Know what's in each read of a 10x Genomics 3' library.
+- Choose between single-cell and single-nucleus, and plan cells, depth and replicates.
+
+**Approximate time:** 40 min
+:::
+
+## From bulk to single cells
+
+Bulk RNA-seq averages all cells in the tube. Single-cell RNA-seq (scRNA-seq) gives
+an expression profile **per cell**, so you can find cell types, states and
+rare populations. The trick is to give every transcript a tag saying which cell
+it came from, before pooling.
+
+## Droplets, barcodes and UMIs (10x Chromium)
+
+```{mermaid}
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  C["Cells (or nuclei)<br/>in suspension"] --> D["Microfluidics: each cell in a<br/>droplet with ONE gel bead"]
+  D --> R["In the droplet: lysis; mRNA captured<br/>by the bead's oligos (poly-dT)"]
+  R --> RT["Reverse transcription adds<br/>cell barcode + UMI"]
+  RT --> P["Break droplets, pool,<br/>amplify, make library"] --> S["Sequence"]
+```
+
+Every oligo on a gel bead carries:
+
+```
+[Read 1 primer][ 16 bp CELL BARCODE ][ 12 bp UMI ][ poly(dT) ]  ← captures the mRNA's poly(A) tail
+```
+
+| Element | Same for | Purpose |
+|---|---|---|
+| **Cell barcode** (CB) | All oligos on one bead = one droplet = (ideally) one cell | Which cell a read came from |
+| **UMI** (unique molecular identifier) | Different on every oligo | Which **molecule**: PCR copies share a UMI, so counting UMIs counts molecules, not reads |
+| poly(dT) | | Captures polyadenylated RNA at its 3' end |
+
+Most droplets contain **no cell** (only ambient RNA from the solution), and a few
+contain **two** (doublets). Both have to be dealt with in QC ([QC](qc.qmd)).
+
+## The reads of a 3' library
+
+| File | Length (v3/v3.1) | Contains |
+|---|---|---|
+| `_R1_001.fastq.gz` | 28 bp | 16 bp cell barcode + 12 bp UMI (no biology!) |
+| `_R2_001.fastq.gz` | 90 bp (often more) | The cDNA: the gene sequence, near the 3' end |
+| `_I1_001.fastq.gz` (`_I2_`) | 8–10 bp | Sample index (used by the core to demultiplex) |
+
+So **read 1 is not a gene read**: aligners use read 2 for the gene and read 1 for
+the barcode/UMI. 5' kits (immune profiling) and other chemistries differ in details.
+
+## Single cell or single nucleus?
+
+| | scRNA-seq (cells) | snRNA-seq (nuclei) |
+|---|---|---|
+| Input | Fresh, dissociated live cells | Nuclei: works on **frozen** tissue, hard-to-dissociate tissues (brain, muscle, adipose) |
+| RNA captured | Mostly mature, cytoplasmic mRNA | Nuclear RNA: lots of **unspliced** pre-mRNA (introns) |
+| Mitochondrial reads | Present; high = stressed/dying cells | Should be **near zero** (no mitochondria in nuclei) |
+| Dissociation stress genes | Can be induced (FOS, JUN, HSPs) | Avoided |
+| Counting | Exons (+ introns optional) | **Must include introns** (Cell Ranger ≥ 7 does by default) |
+| Multiome (RNA + ATAC in the same nucleus) | No | Yes ([scATAC](../scatac-seq/technology.qmd)) |
+
+## Experimental design
+
+| Question | Rule of thumb |
+|---|---|
+| Cells per sample | 3,000–10,000 recovered per 10x lane; rare types need more |
+| Depth | ≥ 20,000 read pairs per cell (10x recommends; 30–50 k for detailed work) |
+| Replicates | **Biological replicates** (animals, donors) per condition: ≥ 3 for differential expression. Cells are not replicates |
+| Multiplexing | Pool samples in one lane with **cell hashing** (antibody tags), **CellPlex**, or genotype demultiplexing (donors); reduces batch effects and cost |
+| Batches | Balance conditions across processing days and lanes |
+
+::: {.callout-warning}
+## What to look out for at the design stage
+
+- **One sample per condition**, "thousands of cells each": still n = 1 per condition
+  for statistics ([Differential](differential.qmd)).
+- **Conditions processed on different days**: batch and biology inseparable.
+- **Long dissociation at 37 °C**: induces stress genes; consider cold proteases or nuclei.
+- **Overloading** the chip to get more cells: doublet rate rises (~0.8 % per 1,000 cells recovered on standard 10x chips).
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. What's the difference between a cell barcode and a UMI?
+2. Why does read 1 of a 10x 3' library not map to genes?
+3. Your nuclei data show 15 % mitochondrial reads. What does that suggest?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. The cell barcode is shared by all molecules from one droplet (cell); the UMI is
+   unique to each captured molecule, so PCR copies can be collapsed.
+2. It contains only the 16 bp barcode and 12 bp UMI.
+3. Contamination with cytoplasm or whole cells: nuclei prep wasn't clean. Nuclei
+   shouldn't contain mitochondria.
+:::
+:::

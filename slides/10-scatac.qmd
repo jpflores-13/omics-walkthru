@@ -1,0 +1,91 @@
+---
+title: "Single-cell ATAC-seq"
+subtitle: "omics-walkthru · Module 6"
+author: "JP Flores"
+---
+
+## The map {#map}
+
+![](../img/scatac_subway.svg){width=100%}
+
+## How it works {#technology}
+
+- Nuclei **tagmented in bulk**, then droplets add the cell barcode
+- **R1, R3 = genomic · R2 = barcode**
+- No UMIs: duplicates from identical fragment ends
+- **Multiome** = ATAC + RNA from the same nucleus
+
+## Why so sparse {#sparsity}
+
+- 2 DNA copies per nucleus → counts ~0/1/2
+- > 95 % zeros in the peak × cell matrix
+- → TF-IDF + **LSI**, peaks **per cluster**, motifs and gene groups
+
+## The files {#formats}
+
+```
+chr22  10510077  10510347  GCCAAATCAGCACGAA-1  1     # chrom start end barcode count
+```
+
+- `fragments.tsv.gz` + `.tbi`: **the central file**, Tn5-shifted
+- `singlecell.csv`: `passed_filters`, `peak_region_fragments`, ...
+- `filtered_peak_bc_matrix.h5`: peaks × cells
+
+## Cell Ranger ATAC {#cellranger-atac}
+
+```bash
+cellranger-atac count --id=s --reference=refdata-cellranger-arc-GRCh38-2024-A --fastqs=fq --sample=s
+```
+
+| Web summary | Good |
+|---|---|
+| TSS enrichment | > 5–7 |
+| Fraction fragments in cells | > 40–60 % |
+| Fragment lengths | NFR + nucleosome |
+
+## QC in Signac {#qc}
+
+```r
+atac <- NucleosomeSignal(atac); atac <- TSSEnrichment(atac)
+atac$pct_reads_in_peaks <- atac$peak_region_fragments / atac$passed_filters * 100
+atac$blacklist_ratio <- FractionCountsInRegion(atac, assay = "peaks", regions = blacklist_hg38_unified)
+```
+
+Example (deep PBMC): nCount 9k–100k · FRiP > 40 % · TSS > 4 · nucleosome < 4 · blacklist < 0.01
+
+## TF-IDF and LSI {#signac}
+
+```r
+atac <- RunTFIDF(atac) |> FindTopFeatures(min.cutoff = "q0") |> RunSVD()
+DepthCor(atac)                                   # LSI_1 ~ depth -> skip it
+atac <- RunUMAP(atac, reduction = "lsi", dims = 2:30) |> FindNeighbors(reduction = "lsi", dims = 2:30) |>
+        FindClusters(algorithm = 3)
+```
+
+## Peaks and genes {#peaks-genes}
+
+- `CallPeaks(group.by = clusters)` → rare-type peaks
+- `GeneActivity` → orientation, **not expression**
+- `CoveragePlot` per cluster
+- Multiome: `LinkPeaks` (correlation, not proof)
+
+## Labels and motifs {#integration-motifs}
+
+```r
+anchors <- FindTransferAnchors(reference = rna, query = atac, reduction = "cca", ...)
+pred <- TransferData(anchors, refdata = rna$celltype, weight.reduction = atac[["lsi"]], dims = 2:30)
+da <- FindMarkers(atac, ..., test.use = "LR", latent.vars = "nCount_peaks")
+atac <- AddMotifs(atac, ...); FindMotifs(atac, features = top.da); RunChromVAR(atac, ...)
+```
+
+## Red flags {#red-flags}
+
+- TSS < 4 · low fraction in cells · high mito
+- Clustering on LSI_1 (depth)
+- Peaks only from pooled calls
+- Gene activity read as expression
+- Motif hits read as a single TF (families share motifs)
+
+::: {.book-link}
+[Module chapters](../scatac-seq/technology.html)
+:::

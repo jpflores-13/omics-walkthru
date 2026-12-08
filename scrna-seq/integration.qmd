@@ -1,0 +1,121 @@
+# Combining samples and removing batch effects {#sec-sc-integration}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Recognise batch effects in single-cell data.
+- Merge samples and integrate them with Harmony or Seurat's CCA/RPCA (`IntegrateLayers`).
+- Know when **not** to integrate, and what integration does to the data.
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Cell Ranger"] --> s1["QC"] --> s2["Clustering"] --> s3["Integration"] --> s4["Annotation"] --> s5["Pseudobulk DE"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s4,s5 other;
+  class s3 here;
+```
+:::
+
+## The problem
+
+Samples processed separately (different days, lanes, donors, chemistries) differ
+technically. If you just merge them, cells often cluster **by sample** instead of
+by type:
+
+```
+merged, not integrated            integrated
+ ●●●  ○○○   (T cells: sample A, B)    ●○●○●   T cells together
+ ●●●  ○○○   (B cells: sample A, B)    ○●○●○   B cells together
+```
+
+Integration finds shared cell states across samples and aligns them, so
+the same type clusters together, while real biological differences are (ideally) kept.
+
+## First, look
+
+```r
+seu_list <- lapply(c("ctrl_1", "ctrl_2", "treat_1", "treat_2"), function(s) {
+  x <- CreateSeuratObject(Read10X(file.path(s, "filtered_feature_bc_matrix")), project = s)
+  ## ... per-sample QC and doublet removal here ...
+  x
+})
+seu <- merge(seu_list[[1]], seu_list[-1], add.cell.ids = c("ctrl_1", "ctrl_2", "treat_1", "treat_2"))
+seu$sample <- seu$orig.ident
+seu <- NormalizeData(seu) |> FindVariableFeatures() |> ScaleData() |> RunPCA()
+seu <- RunUMAP(seu, dims = 1:30, reduction = "pca", reduction.name = "umap.unintegrated")
+DimPlot(seu, reduction = "umap.unintegrated", group.by = "sample")
+```
+
+If samples overlap well already, you may not need integration.
+
+## Seurat v5: `IntegrateLayers`
+
+In Seurat v5, a merged object keeps each sample's counts as a separate **layer**;
+`IntegrateLayers` integrates in PCA space.
+
+```r
+seu <- IntegrateLayers(seu, method = HarmonyIntegration, orig.reduction = "pca",
+                       new.reduction = "harmony")
+## or: method = CCAIntegration (new.reduction = "integrated.cca"), RPCAIntegration, FastMNNIntegration
+seu <- FindNeighbors(seu, reduction = "harmony", dims = 1:30)
+seu <- FindClusters(seu, resolution = 0.5)
+seu <- RunUMAP(seu, reduction = "harmony", dims = 1:30)
+DimPlot(seu, group.by = c("sample", "seurat_clusters"))
+seu <- JoinLayers(seu)                 # rejoin counts before differential expression
+```
+
+| Method | Notes |
+|---|---|
+| **Harmony** | Fast; iteratively removes batch from PCA embeddings. A good default |
+| **CCA** | Strong alignment; can over-correct when samples differ biologically |
+| **RPCA** | Faster, more conservative than CCA; good when samples share most types |
+| FastMNN | Mutual nearest neighbours (batchelor) |
+| scVI | Deep-learning model (Python, scvi-tools); great for large, complex designs |
+
+## What integration changes, and what it doesn't
+
+- It changes the **embedding** (PCs → integrated reduction), so clusters and UMAP.
+- It does **not** change the counts. Differential expression and marker
+  finding still use the original counts/log-normalised data. That's correct.
+- Over-integration can **merge cell types or states** that really differ between
+  conditions (e.g. an activated state only in treated). Check markers per sample.
+
+## Integrating with a reference
+
+Map your cells onto a curated, annotated reference (Azimuth references,
+`FindTransferAnchors` + `MapQuery`) to annotate them consistently ([Annotation](annotation.qmd)).
+
+::: {.callout-warning}
+## What to look out for
+
+- **Clusters made of one sample** after integration: a sample-specific state, or
+  integration failed. Check QC and markers.
+- **Integrating across conditions** to remove a "batch" that is actually your treatment.
+- **Running DE on integrated values**: use counts (pseudobulk) instead.
+- **Conditions perfectly confounded with batch** (all ctrl on day 1, all treated on
+  day 2): no method can separate them.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. After Harmony, do the counts change?
+2. When might you skip integration?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. No: only the low-dimensional embedding used for clustering and UMAP.
+2. When samples already overlap well (same batch, multiplexed in one lane), or when
+   the differences between samples are what you want to see.
+:::
+:::

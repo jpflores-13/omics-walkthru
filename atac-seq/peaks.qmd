@@ -1,0 +1,154 @@
+# Calling ATAC peaks {#sec-atac-peaks}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Call ATAC peaks with MACS in cut-site mode and in fragment (BAMPE) mode, and
+  explain `--shift` / `--extsize`.
+- Understand bagPipes' ATAC settings, including the difference between its
+  merged and unmerged workflows.
+- Know the ATAC-specific alternatives (Genrich, HMMRATAC).
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["Peaks"] --> s3["Tracks + footprints"] --> s4["Differential + motifs"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s3,s4 other;
+  class s2 here;
+```
+:::
+
+## Two ways to think about ATAC signal
+
+1. **Cut sites.** Each read end is a Tn5 insertion: an accessible base. Pile up
+   *cut sites*, smoothed over ~200 bp.
+2. **Fragments.** Each pair is a fragment between two cuts. Pile up whole fragments.
+
+Cut-site mode gives sharper peaks at the open DNA itself. Fragment mode is
+simpler, but long (nucleosomal) fragments smear signal into neighbouring regions.
+
+## MACS in cut-site mode (most common)
+
+```bash
+macs3 callpeak -t sample_final.bam -f BAM -g hs -n sample -q 0.01 \
+  --nomodel --shift -100 --extsize 200 --keep-dup all --call-summits -B --SPMR --outdir peaks
+```
+
+With `-f BAM`, MACS treats reads as single reads. On a paired-end BAM it keeps only
+one mate of each pair (the left-most), so it sees one cut site per fragment.
+(To use **both** cut sites, convert to a BED of both read ends first.) Then:
+
+```
+read 5' end (= Tn5 cut site)
+            ▼
+            |========>                 the read
+  |<-100 bp-|                          --shift -100: move the start 100 bp upstream
+  [---------+---------]                --extsize 200: make it 200 bp long
+            ^ centred on the cut site
+```
+
+So **`--shift -100 --extsize 200`** draws a 200 bp window **centred on each cut
+site**. That's the ENCODE ATAC setting.
+
+## MACS in fragment mode
+
+```bash
+macs3 callpeak -t sample_final.bam -f BAMPE -g hs -n sample -q 0.01 --keep-dup all --outdir peaks
+```
+
+Uses whole fragments (no shift/extsize allowed). Simple, but peaks include the
+nucleosomal fragments' flanks. Some people restrict to nucleosome-free fragments
+(`< 100 bp`) first for sharper peaks.
+
+## What bagPipes runs {#what-bagpipes-runs}
+
+```bash
+## ATACpipe.snakefile (no merging)
+macs2 callpeak -t sample_nodups_filtered_sorted.bam -f BAM -q 0.01 -g hs --nomodel --shift 100 --extsize 200 --keep-dup all -B --SPMR
+## ATACpipeMerged.snakefile (with mergeBy)
+macs2 callpeak -t merged_nodups_filtered_sorted.bam -f BAM -q 0.01 -g hs --nomodel --shift 0   --extsize 200 --keep-dup all -B --SPMR
+```
+
+- **`--shift 100`** (positive) moves each read's start **100 bp downstream** and
+  then extends 200 bp, so the window runs from +100 to +300 bp past the cut site.
+  It isn't centred on the cut site; `--shift -100` would be.
+- **`--shift 0`** in the merged workflow extends from the cut site downstream
+  (0 to +200 bp): also not centred.
+- So the **same data gives different peaks** depending on whether `mergeBy` is set.
+  Both still find the major accessible regions (summits move by ~100–200 bp), but
+  summit positions, and anything centred on them (motifs, footprints), are off.
+
+**Recommendation:** for results you'll use, call peaks yourself with
+`--shift -100 --extsize 200` (or `-f BAMPE`) on ATACpipe's filtered BAMs, and let
+the bagPipes maintainers know so the Snakefiles can be aligned.
+
+## Other ATAC peak callers
+
+| Tool | Idea | Command sketch |
+|---|---|---|
+| **Genrich** | Designed for ATAC: handles replicates jointly, excludes chrM and PCR duplicates itself, `-j` = ATAC mode (cut-site intervals) | `Genrich -t rep1.bam,rep2.bam -o peaks.narrowPeak -j -r -e chrM -E blacklist.bed -q 0.05` (BAMs **name-sorted**) |
+| **HMMRATAC** | Hidden Markov model that uses fragment sizes to segment open/nucleosome states; now part of MACS3 (`macs3 hmmratac`) | `macs3 hmmratac -i sample.bam -f BAMPE -n sample` |
+| MACS `--broad` | Broad accessible domains | Rarely needed for ATAC |
+
+## Replicates and consensus peaks
+
+The same approaches as ChIP ([Replicates](../chip-seq/replicates.qmd)): overlap,
+IDR (ENCODE uses it for ATAC), or merge-then-count (bagPipes, DiffBind). For
+differential accessibility, a **fixed-width, summit-centred** consensus (e.g. 500 bp)
+works best.
+
+## Try it
+
+```bash
+cd $WALK/work_atac && mkdir -p peaks
+for S in GM12878_ATAC_rep1 GM12878_ATAC_rep2; do
+  macs3 callpeak -t ${S}_final.bam -f BAM -g hs -q 0.01 --nomodel --shift -100 --extsize 200 \
+    --keep-dup all --call-summits -n ${S}_centred --outdir peaks 2>/dev/null
+  macs3 callpeak -t ${S}_final.bam -f BAM -g hs -q 0.01 --nomodel --shift 100 --extsize 200 \
+    --keep-dup all -n ${S}_bagpipes --outdir peaks 2>/dev/null
+done
+wc -l peaks/*narrowPeak
+## how far apart are the summits of matching peaks?
+bedtools closest -d -a <(awk 'BEGIN{OFS="\t"}{s=$2+$10; print $1,s,s+1}' peaks/GM12878_ATAC_rep1_centred_peaks.narrowPeak | sort -k1,1 -k2,2n) \
+                    -b <(awk 'BEGIN{OFS="\t"}{s=$2+$10; print $1,s,s+1}' peaks/GM12878_ATAC_rep1_bagpipes_peaks.narrowPeak | sort -k1,1 -k2,2n) \
+  | awk '$NF>=0 && $NF<500 {print $NF}' | sort -n | uniq -c | sort -k1,1nr | head
+```
+
+Then compute FRiP and TSS enrichment ([QC](qc.qmd)).
+
+::: {.callout-warning}
+## What to look out for
+
+- **Positive `--shift`** with `--extsize`: peaks offset from the open DNA.
+- **Peak calls on merged vs unmerged data** with different settings: not comparable.
+- **Genrich on coordinate-sorted BAMs**: it needs name-sorted input.
+- **Peaks on chrM / in the blacklist**: filter before downstream analysis.
+- **Comparing peak numbers between conditions**: depth- and quality-dependent;
+  use differential accessibility ([Differential & motifs](differential-motifs.qmd)).
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. With `--shift -100 --extsize 200`, where is each read's window relative to the cut site?
+2. Why might BAMPE peaks be wider than cut-site peaks?
+3. Why do the merged and unmerged bagPipes ATAC runs give different summits?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. From 100 bp before to 100 bp after the cut site: centred on it.
+2. Fragments spanning nucleosomes extend signal into the flanks of the open region.
+3. They use different `--shift` values (100 vs 0), so the read windows sit at
+   different offsets from the cut sites.
+:::
+:::

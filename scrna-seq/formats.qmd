@@ -1,0 +1,126 @@
+# The files of a single-cell RNA-seq analysis {#sec-sc-formats}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Open a feature-barcode matrix (MTX + barcodes + features) and read it by hand.
+- Know the BAM tags single-cell tools use (`CB`, `UB`, `GN`, ...).
+- Know the analysis object formats: `.rds` (Seurat), `.h5`, `.h5ad` (scanpy).
+
+**Approximate time:** 30 min
+:::
+
+| File | Made by | Holds |
+|---|---|---|
+| `*_R1/R2/I1_001.fastq.gz` | Sequencer | Barcode+UMI / cDNA / index ([Technology](technology.qmd#the-reads-of-a-3-library)) |
+| `outs/web_summary.html` | Cell Ranger | One-page QC report |
+| `outs/metrics_summary.csv` | Cell Ranger | The same numbers as a table |
+| `outs/filtered_feature_bc_matrix/` | Cell Ranger | Counts for barcodes called as **cells** |
+| `outs/raw_feature_bc_matrix/` | Cell Ranger | Counts for **all** barcodes (incl. empty droplets) |
+| `outs/*_feature_bc_matrix.h5` | Cell Ranger | Same matrices in one HDF5 file |
+| `outs/possorted_genome_bam.bam` | Cell Ranger | Alignments with cell/UMI tags |
+| `outs/molecule_info.h5` | Cell Ranger | Per-molecule info (for `aggr`, downsampling) |
+| `outs/cloupe.cloupe` | Cell Ranger | For 10x's Loupe Browser |
+| `.rds` / `.qs` | R (Seurat) | A saved analysis object |
+| `.h5ad` | Python (scanpy, AnnData) | A saved analysis object |
+
+## The feature-barcode matrix
+
+A **genes × cells** table of UMI counts. Over 90 % of entries are zero, so it's
+stored **sparse**: only non-zero values, in three files.
+
+```bash
+cd filtered_feature_bc_matrix && ls
+#  barcodes.tsv.gz  features.tsv.gz  matrix.mtx.gz
+zcat barcodes.tsv.gz | head -3
+#  AAACCCAAGGAGAGTA-1
+#  AAACGCTTCAGCCCAG-1
+#  AAAGAACAGACGACTG-1
+zcat features.tsv.gz | head -3
+#  ENSG00000243485  MIR1302-2HG  Gene Expression
+#  ENSG00000237613  FAM138A      Gene Expression
+#  ENSG00000186092  OR4F5        Gene Expression
+zcat matrix.mtx.gz | head -5
+#  %%MatrixMarket matrix coordinate integer general
+#  %metadata_json: {"format_version": 2, "software_version": "3.0.0"}
+#  33538 1222 2498225                   <- rows (features), columns (barcodes), non-zero entries
+#  33509 1 60                           <- feature 33509, barcode 1, count 60 UMIs
+#  33507 1 17
+```
+
+(These are the pbmc_1k_v3 practice files: 33,538 genes × 1,222 cells, and only
+2.5 M of the 41 M entries are non-zero.)
+
+| File | Columns |
+|---|---|
+| `barcodes.tsv.gz` | Cell barcode. The `-1` suffix is the GEM well (library); `aggr` makes `-2`, `-3`, ... |
+| `features.tsv.gz` | Gene ID, gene name, feature type (`Gene Expression`, `Antibody Capture`, `CRISPR Guide Capture`, ...) |
+| `matrix.mtx.gz` | Header line, then `row col value`, 1-based indices into features and barcodes |
+
+In R: `Seurat::Read10X("filtered_feature_bc_matrix/")` or `Read10X_h5("filtered_feature_bc_matrix.h5")`.
+In Python: `scanpy.read_10x_mtx(...)` or `scanpy.read_10x_h5(...)`.
+
+### Filtered vs raw
+
+Cell Ranger decides which barcodes are cells (filtered) using UMI counts and an
+EmptyDrops-like test. The **raw** matrix keeps everything: you need it for
+ambient-RNA correction (SoupX, CellBender) and for your own cell calling
+([QC](qc.qmd#what-can-go-wrong-in-a-droplet)).
+
+## BAM tags
+
+`possorted_genome_bam.bam` is a normal BAM ([format](../rna-seq/alignment-files.qmd)) with extra tags:
+
+| Tag | Meaning |
+|---|---|
+| `CR` / `CB` | Raw / **corrected** cell barcode (`CB` only for valid barcodes) |
+| `UR` / `UB` | Raw / **corrected** UMI |
+| `GX` / `GN` | Gene ID / gene name the read was assigned to |
+| `xf` | Extra flags (e.g. `25` = counted toward UMIs) |
+| `RE` | Region type: `E` exonic, `N` intronic, `I` intergenic |
+
+```bash
+samtools view possorted_genome_bam.bam | head -1 | tr '\t' '\n' | grep -E "^(CB|UB|GN|RE):"
+samtools view -h possorted_genome_bam.bam chr1:1000000-1100000 | grep -c "CB:Z:AAACCCAAGGAGAGTA-1"
+```
+
+Tools that start from BAMs (velocyto for RNA velocity, souporcell / vireo for
+genotype demultiplexing, subset-bam) read these tags.
+
+## Analysis objects
+
+| Object | Language | Contains |
+|---|---|---|
+| **Seurat** (`.rds`) | R | Assays (`RNA`: layers `counts`, `data`, `scale.data`), metadata per cell, reductions (`pca`, `umap`), graphs, identities |
+| **SingleCellExperiment** | R / Bioconductor | `counts`, `logcounts`, `colData`, `reducedDims` |
+| **AnnData** (`.h5ad`) | Python (scanpy) | `.X`, `.layers`, `.obs` (cells), `.var` (genes), `.obsm` (embeddings) |
+
+Convert between them with `SeuratDisk`/`sceasy`/`zellkonverter` or `anndata2ri`.
+Save Seurat objects with `saveRDS(obj, "x.rds")` (or `qs::qsave` for speed).
+
+::: {.callout-warning}
+## What to look out for
+
+- **Gene symbols aren't unique** (`Read10X` makes them unique with `.1`): use gene
+  IDs when matching to other data.
+- **Mixing filtered matrices from different Cell Ranger versions** (introns on/off,
+  different references): counts aren't comparable.
+- **Barcode suffixes** (`-1`) collide when you merge samples: add sample prefixes
+  (Seurat's `merge(..., add.cell.ids = ...)`).
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. In `matrix.mtx`, what does the line `33509 1 60` mean?
+2. Why keep the raw matrix if Cell Ranger already filtered cells?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. Feature (gene) number 33,509 in `features.tsv` (MT-CYB, a mitochondrial gene) has 60 UMIs
+   in barcode number 1 of `barcodes.tsv`.
+2. For ambient-RNA estimation (empty droplets show the "soup") and to re-check cell
+   calling.
+:::
+:::

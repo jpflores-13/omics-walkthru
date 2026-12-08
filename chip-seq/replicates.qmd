@@ -1,0 +1,155 @@
+# Replicates and consensus peaks {#sec-chip-replicates}
+
+::: {.callout-note appearance="simple"}
+## Learning objectives
+
+- Combine replicate peak sets three ways: overlap, IDR, and merge-then-count.
+- Run IDR and read its output.
+- Understand exactly how bagPipes builds its peak × sample count table.
+
+**Approximate time:** 40 min
+:::
+
+::: {.callout-note appearance="minimal" icon="false"}
+**You are here** (blue box):
+
+```{mermaid}
+%%| fig-alt: "Where this step sits in the module"
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  s0["Align + filter"] --> s1["QC"] --> s2["MACS peaks"] --> s3["SEACR (CUT&Tag)"] --> s4["Replicates"] --> s5["Tracks"] --> s6["Annotate + motifs"] --> s7["Differential"]
+  classDef here fill:#2c7bb6,color:#fff,stroke:#2c7bb6,font-weight:bold;
+  classDef other fill:#f4f6f8,stroke:#c5ccd3,color:#555;
+  class s0,s1,s2,s3,s5,s6,s7 other;
+  class s4 here;
+```
+:::
+
+## Why replicates need their own step
+
+Each replicate gives a slightly different peak list: strong peaks are found in
+both, weak ones in one or the other. You need **one** set of regions to report,
+draw and count reads in.
+
+| Approach | How | Used by |
+|---|---|---|
+| **Simple overlap** | Keep peaks found in ≥ 2 replicates (`bedtools intersect`) | Quick, common |
+| **IDR** (Irreproducible Discovery Rate) | Rank peaks in each replicate; keep those ranked consistently | ENCODE for TFs |
+| **Merge then count** | Union of all samples' peaks → count reads per sample in each | bagPipes `countMatrix`; DiffBind; differential analysis |
+| **Pooled call** | Merge replicate BAMs, call once | bagPipes with `mergeBy` |
+
+## Simple overlap
+
+```bash
+bedtools intersect -u -f 0.5 -r -a rep1_peaks.narrowPeak -b rep2_peaks.narrowPeak > reproducible.narrowPeak
+```
+
+`-u` = report each rep1 peak once if it overlaps; `-f 0.5 -r` = the overlap must
+cover ≥ 50 % of **both** peaks (reciprocal). Without `-f`, 1 bp counts.
+
+## IDR
+
+IDR takes two **relaxed** peak lists (many peaks, `macs3 ... -p 0.01`), ranks
+each by significance, and models how consistently peaks are ranked between
+replicates. Reproducible peaks are ranked similarly in both; noise is ranked
+randomly.
+
+```bash
+sort -k8,8gr rep1_peaks.narrowPeak > rep1.sorted.narrowPeak
+sort -k8,8gr rep2_peaks.narrowPeak > rep2.sorted.narrowPeak
+idr --samples rep1.sorted.narrowPeak rep2.sorted.narrowPeak --input-file-type narrowPeak \
+    --rank p.value --output-file CTCF_idr.txt --plot --log-output-file idr.log
+awk '$12 >= -log(0.05)/log(10)' CTCF_idr.txt > CTCF_idr0.05.narrowPeak    # global IDR < 0.05
+```
+
+| Option | Meaning |
+|---|---|
+| `--samples` | The two replicates' peak files |
+| `--rank` | Column to rank by: `signal.value` (7), `p.value` (8), `q.value` (9) |
+| `--plot` | Writes `CTCF_idr.txt.png`: rank–rank scatter, reproducible vs not |
+| Output col 11 / 12 | **Local / global IDR** as −log10. Threshold column 12 |
+
+ENCODE also runs IDR on **pseudoreplicates** (each BAM split in half at random)
+to check self-consistency: if the true replicates give far fewer IDR peaks than
+pseudoreplicates, one replicate is weak.
+
+IDR suits **TF peaks**. For broad marks, use overlap or merge-then-count.
+
+## Merge then count: what bagPipes does
+
+The `countMatrix` rule:
+
+```bash
+## 1. all peaks of all samples (or merge groups), first 4 columns, sorted, merged
+cat output/peaks/*_peaks.narrowPeak | awk '{OFS="\t"; print $1, $2, $3, $4}' \
+  | sort -k1,1 -k2,2n | bedtools merge > TEMP.bed
+## 2. drop lines containing "-1" (negative coordinates, a rare edge case near chromosome starts)
+grep -ve "-1" TEMP.bed > mergedPeaks.bed
+## 3. header, then reads per sample in each merged peak
+bedtools multicov -bams sample1_nodups_sorted.bam sample2_nodups_sorted.bam ... -bed mergedPeaks.bed >> peakCounts.tsv
+```
+
+Things to know about this table:
+
+- A merged region exists if **any one** sample had a peak there. Regions found in
+  only one replicate are included (good for differential tests, which judge
+  reproducibility themselves).
+- Overlapping peaks from different samples become **one longer region**; in
+  dense areas these can grow to several kb.
+- The `grep -ve "-1"` line drops lines with a negative coordinate. It would also
+  drop any region on a contig whose *name* contains `-1` (some genome builds
+  include HLA contigs like that); for standard `chr1`–`chrY` names it removes
+  nothing else.
+- `bedtools multicov` counts **reads** (each mate of a pair separately) overlapping
+  each region; counts are raw, not normalised. That's what DESeq2 wants.
+
+For **consistent peak widths** (useful for differential analysis and motifs), a
+popular alternative is DiffBind's approach: re-centre each consensus peak on
+its summit and set a fixed width (e.g. ±250 bp).
+
+## Try it
+
+```bash
+cd $WALK/work_chip
+for r in 1 2; do
+  macs3 callpeak -t K562_CTCF_ChIP_rep${r}_nodups.bam -c K562_CTCF_input_rep${r}_nodups.bam \
+    -f BAMPE -g hs -p 0.01 --keep-dup all -n CTCF_rep${r}_relaxed --outdir peaks 2>/dev/null
+  sort -k8,8gr peaks/CTCF_rep${r}_relaxed_peaks.narrowPeak > rep${r}.sorted.narrowPeak
+done
+idr --samples rep1.sorted.narrowPeak rep2.sorted.narrowPeak --input-file-type narrowPeak \
+    --rank p.value --output-file CTCF_idr.txt --plot
+awk '$12 >= 1.3' CTCF_idr.txt | wc -l      # IDR < 0.05
+bedtools intersect -u -f 0.5 -r -a rep1.sorted.narrowPeak -b rep2.sorted.narrowPeak | wc -l
+```
+
+Open `CTCF_idr.txt.png`: what share of peaks is reproducible?
+
+::: {.callout-warning}
+## What to look out for
+
+- **IDR on strictly thresholded peaks**: too few peaks to model; use `-p 0.01`.
+- **A replicate with far fewer peaks** than the other: check its FRiP and depth
+  before believing differences.
+- **Merged regions of many kb** in a count table: they blur nearby, differently
+  behaving sites. Consider fixed-width summit-centred regions.
+- **Peaks only in a pooled call**: weak sites may be supported by neither
+  replicate alone.
+:::
+
+::: {.callout-tip}
+## Check your understanding
+
+1. Why does IDR want loosely-thresholded input?
+2. In bagPipes' count table, is a region present if only one replicate had a peak there?
+3. Why do differential tools want raw counts?
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Answers
+
+1. It models the consistency of the *ranking*, which needs both strong and weak
+   peaks; IDR chooses the cutoff itself.
+2. Yes: the merge includes every sample's peaks.
+3. Their statistical models (negative binomial) are built on counts; they
+   normalise internally.
+:::
+:::

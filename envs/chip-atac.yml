@@ -1,0 +1,30 @@
+## Tools for the ChIP-seq / CUT&RUN / CUT&Tag and ATAC-seq modules.
+## conda env create -f envs/chip-atac.yml && conda activate chip-atac
+## Apple Silicon: CONDA_SUBDIR=osx-64 conda env create -f envs/chip-atac.yml
+name: chip-atac
+channels: [conda-forge, bioconda]
+dependencies:
+  - fastqc
+  - trim-galore
+  - bowtie2
+  - bwa
+  - samtools
+  - picard
+  - sambamba
+  - bedtools
+  - deeptools
+  - macs3
+  - seacr
+  - genrich
+  - idr
+  - preseq
+  - phantompeakqualtools
+  - ataqv
+  - homer
+  - tobias
+  - multiqc
+  - htslib
+  - ucsc-bedgraphtobigwig
+  - ucsc-bigwiginfo
+  - pigz
+  - curl

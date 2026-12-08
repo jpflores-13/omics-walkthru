@@ -62,3 +62,38 @@
 | **tximport** | R package that sums Salmon transcript estimates to genes for DESeq2 |
 | **Wildcard (Snakemake)** | `{sampleName}`-style placeholder filled in per sample |
 | **Wildcard (shell)** | `*` in a path, matching any characters (`*.fastq.gz`) |
+
+## Terms from the other modules
+
+| Term | Meaning |
+|---|---|
+| **A/B compartments** | Mb-scale segregation of active (A) and inactive (B) chromatin in Hi-C; from the first eigenvector (E1) |
+| **Ambient RNA** | Free RNA from lysed cells that ends up in every droplet; corrected with SoupX/CellBender |
+| **APA** (aggregate peak analysis) | Average Hi-C signal around many loops; a central dot = real loops |
+| **Balancing** (ICE, KR, SCALE) | Hi-C normalisation giving every bin equal total visibility |
+| **Blacklist** | Regions with artefactual signal in all experiments; removed from peaks/reads |
+| **Cell barcode** | Sequence tagging every molecule from one droplet (cell) |
+| **Chimeric read** | A read spanning a ligation junction: parts map to two loci (Hi-C) |
+| **chromVAR** | Per-sample/cell accessibility of all peaks with a given motif |
+| **Contact** | One Hi-C read pair: two loci that were close in 3D |
+| **CUT&RUN / CUT&Tag** | Antibody-tethered MNase / Tn5 profiling of protein binding |
+| **Doublet** | A droplet with two cells |
+| **Fragments file** | scATAC table of every Tn5 fragment with its cell barcode |
+| **FRiP** | Fraction of reads (fragments) in peaks |
+| **IDR** | Irreproducible Discovery Rate: reproducibility of peaks between replicates |
+| **IgG** | Non-specific antibody control (CUT&RUN/Tag) |
+| **Input** | Sonicated chromatin without antibody: ChIP-seq's control |
+| **Insulation score** | Contacts crossing each position; dips mark TAD boundaries |
+| **Loop** | Hi-C "dot": two loci contacting more than their surroundings, often convergent CTCF sites |
+| **LSI** (TF-IDF + SVD) | scATAC's normalisation + dimensionality reduction |
+| **`.hic` / `.mcool`** | Multi-resolution contact matrix files (Juicer / cooler) |
+| **narrowPeak** | BED6+4 peak format: fold enrichment, −log10 p, −log10 q, summit offset |
+| **Nucleosome-free region (NFR)** | Short (< 100 bp) ATAC fragments from open DNA |
+| **P(s)** | Contact probability as a function of genomic separation |
+| **Pseudobulk** | Summing single-cell counts per sample and cell type for bulk-style statistics |
+| **Spike-in** | Fixed foreign chromatin/DNA added per sample, for normalising global changes |
+| **TAD** | Topologically associating domain: a self-interacting block on the Hi-C diagonal |
+| **Tn5** | Transposase that cuts DNA and adds adapters (ATAC, CUT&Tag) |
+| **TSS enrichment** | Signal at transcription start sites vs. flanks: ATAC signal-to-noise |
+| **UMI** | Unique molecular identifier: tags each captured molecule to collapse PCR copies |
+
