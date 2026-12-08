@@ -61,6 +61,17 @@ groupBy: [...]           # rows sharing these = one library
 
 Use **`_inter_30.hic`** (MAPQ ≥ 30)
 
+## Inside Juicer {#juicer-steps}
+
+| Step | What happens |
+|---|---|
+| split | FASTQs → 50 M-read chunks (one job each) |
+| countLigations | reads with the junction motif (`GATCGATC`) |
+| align | `bwa mem -SP5M`: each read alone, 5'-most piece primary |
+| chimera | normal · chimeric (pieces < 1 kb apart) · collision · unmapped · MAPQ 0 |
+| fragment → sort → dedup | restriction fragment per end; sort; dups = both ends within 4 bp |
+| inter → pre → addNorm | stats, `.hic` (MAPQ ≥ 1 / ≥ 30), normalisation vectors |
+
 ## QC: `inter_30.txt` {#qc}
 
 | Line | Good |

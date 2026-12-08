@@ -29,6 +29,9 @@ flowchart LR
 Snakemake version of the Aiden lab's Juicer pipeline: the same steps and scripts,
 split into cluster jobs that restart where they stopped.
 
+This chapter is the map of rules and settings. For what each step does to
+your reads, file by file, see [Inside Juicer, step by step](juicer-steps.qmd).
+
 ## Two stages, three workflows
 
 ```{mermaid}

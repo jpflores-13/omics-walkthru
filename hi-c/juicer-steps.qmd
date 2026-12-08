@@ -187,10 +187,21 @@ Finally, `compress` gzips `merged_nodups`.
 
 ## After every library: the mega map {#mega}
 
-`dietJuicerMerge.sh` (workflow `buildHIC`) takes the `merged_nodups` files of
-several libraries (grouped by its own `groupBy`), combines them, adds up their
-statistics, and repeats Steps 8–10 to make one deeper "mega" `.hic`. Merge only
-libraries that each passed QC on their own.
+`dietJuicerMerge.sh` runs the `buildHIC` workflow. Its samplesheet lists, for
+each library, the paths to that library's `merged_nodups.txt.gz`, `inter.txt`
+and `inter_30.txt`, plus metadata columns. Rows that share the `groupBy` values
+are combined into one map. If every row would be its own group, it stops with
+"Nothing to merge".
+
+| Rule | Does |
+|---|---|
+| `mergedNoDups` | `sort -m` streams the libraries' already-sorted `merged_nodups` files together into one. **No new deduplication**: identical contacts from different libraries are independent molecules, not PCR copies |
+| `inter` / `inter30` | `makemega_addstats.awk` adds up the libraries' read-level statistics (read pairs, chimeric, collisions, ...), then `statistics.pl` recomputes the contact-level numbers (intra/inter, short/long range, histograms) from the combined file |
+| `hic` / `hic30` | `juicer_tools pre`, exactly as in Step 9 |
+| `norm` / `norm30` | `juicer_tools addNorm`, exactly as in Step 10 |
+
+Merge only libraries that each passed QC on their own: one bad library dilutes
+the whole mega map, and its problems are hard to see once merged.
 
 ::: {.callout-warning}
 ## What to look out for

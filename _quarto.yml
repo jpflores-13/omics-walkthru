@@ -190,7 +190,7 @@ slide-map:
   hi-c/pipeline-map.qmd: "08-hic.html#/pipeline-map"
   hi-c/alignment-pairs.qmd: "08-hic.html#/pipeline-map"
   hi-c/dietjuicer.qmd: "08-hic.html#/dietjuicer"
-  hi-c/juicer-steps.qmd: "08-hic.html#/dietjuicer"
+  hi-c/juicer-steps.qmd: "08-hic.html#/juicer-steps"
   hi-c/qc.qmd: "08-hic.html#/qc"
   hi-c/matrices.qmd: "08-hic.html#/matrices"
   hi-c/cooltools.qmd: "08-hic.html#/cooltools"
