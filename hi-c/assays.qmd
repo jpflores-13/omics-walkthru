@@ -47,15 +47,14 @@ read pair:  R1 →A│B← R2          ("A contacts B")
 
 ## What you can see, and what it needs
 
-```
-contact map of one chromosome region (darker = more contacts)
-
- ███▓▒░·       compartments: plaid / checkerboard pattern at Mb scale (A = active, B = inactive)
- ▓██▓▒░·
- ▒▓██▓▒░       TADs: squares along the diagonal, 100 kb – 2 Mb
- ░▒▓██▓▒       loops: dots at the corners of TADs (CTCF–CTCF, convergent motifs)
- ·░▒▓██▓       stripes: lines from one anchor (loop extrusion in progress)
-```
+![Three features of a contact map, in real Micro-C data (human HFF cells, the
+cooltools test map). Darker = more contacts; the dark diagonal is each bin
+contacting itself and its neighbours. **Left:** at 100 kb over 60 Mb, the
+checkerboard far from the diagonal is **A/B compartments** (A regions contact
+other A regions, B contact B). **Middle:** at 10 kb over 4 Mb, the squares along
+the diagonal are **TADs**. **Right:** zooming to 1.5 Mb, the small dots at the
+corners of squares are **loops** (circled: loops called by `cooltools dots`).
+Faint lines running out from one anchor are **stripes**.](../img/hic_features.png){fig-alt="Three Hi-C contact maps: a checkerboard pattern of compartments, squares along the diagonal for TADs, and circled dots for loops."}
 
 | Feature | Biology | Bin size | Reads needed (human, rule of thumb) |
 |---|---|---|---|

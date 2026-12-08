@@ -31,15 +31,10 @@ A loop is a pixel (pair of bins) with **more contacts than its neighbourhood**,
 away from the diagonal: a "dot". Most strong loops in mammals connect two **CTCF**
 sites with motifs pointing at each other (**convergent**).
 
-```
-            anchor B
-               │
-   ░░▒▒▓▓██    │
-   ░░▒▒▓▓      ▼
-   ░░▒▒   · · ●  ← dot = loop between anchors A and B
-   ░░      · · ·
-   diagonal
-```
+![One loop in real Micro-C data (HFF cells, 10 kb bins). Row *anchor A* and
+column *anchor B* meet at a pixel that is darker than the pixels around it,
+although it is far from the diagonal: the two anchors touch more often than
+their distance predicts.](../img/hic_loop_zoom.png){fig-alt="Zoomed contact map with one circled dot where the row of anchor A meets the column of anchor B." width=70%}
 
 All callers compare the pixel with a **local expected**: what you'd expect given the
 distance decay and the surrounding pixels. HiCCUPS uses four neighbourhoods

@@ -32,10 +32,10 @@ only contacts involving chromatin bound by your protein (H3K27ac, H3K4me3, CTCF,
 cohesin/SMC1A, YY1, ...) are kept. You get **protein-centred contact maps** with
 10–20× fewer reads than Hi-C for comparable loop detection at those anchors.
 
-```
-Hi-C:      all contacts                  ░▒▓ everywhere
-HiChIP:    contacts touching ChIP peaks  ▓ rows/columns through peak bins only
-```
+![Simulated maps, to show the shape of the difference. In Hi-C (left) every bin
+is covered. In HiChIP (right) contacts are pulled down with an antibody, so only
+rows and columns through bins with a ChIP peak (arrows) have many contacts,
+and loops show up where two peak bins meet.](../img/hichip_vs_hic.png){fig-alt="Side-by-side simulated maps: uniform Hi-C coverage versus HiChIP coverage concentrated in rows and columns at ChIP peaks."}
 
 Consequence: the map is **not uniform**. Bins at ChIP peaks have huge coverage,
 others almost none, so **matrix balancing (ICE/KR) and Hi-C loop callers' local

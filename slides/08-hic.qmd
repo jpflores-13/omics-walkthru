@@ -20,6 +20,12 @@ Crosslink → cut → **ligate nearby ends** → pull down junctions → paired-
 | Micro-C | MNase | ~nucleosome |
 | HiChIP | enzyme + ChIP | protein-anchored |
 
+## What a contact map shows {#map-features}
+
+![](../img/hic_features.png){width=100%}
+
+Compartments (checkerboard) · TADs (squares) · loops (dots) · real HFF Micro-C
+
 ## What needs how much {#features}
 
 | Feature | Bin | Contacts (human) |
@@ -101,6 +107,10 @@ stack = cooltools.pileup(clr10, sites, view_df=arms, expected_df=cvd, flank=200_
 
 Views by **arm** · phase E1 with **GC**
 
+## Compartments and saddles {#saddle}
+
+![](../img/hic_compartments_saddle.png){width=100%}
+
 ## Loops {#loops}
 
 | Caller | Input | Note |
@@ -111,6 +121,10 @@ Views by **arm** · phase E1 with **GC**
 | cooltools dots | `.mcool` | HiCCUPS-like |
 
 Validate with **APA** and **convergent CTCF**
+
+## One loop {#loop-zoom}
+
+![](../img/hic_loop_zoom.png){height=520px}
 
 ## Differential {#differential}
 

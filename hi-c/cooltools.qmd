@@ -110,12 +110,14 @@ saddle = S / C
 plt.imshow(np.log2(saddle[1:-1, 1:-1]), cmap="coolwarm", vmin=-1, vmax=1); plt.colorbar(label="log2 O/E")
 ```
 
-```
-          B ←──────→ A
-     B [ ██  ▒▒  ░░ ]      corners: B–B (top-left) and A–A (bottom-right) enriched,
-       [ ▒▒  ··  ▒▒ ]      A–B (off-corners) depleted
-     A [ ░░  ▒▒  ██ ]      compartment strength = (AA + BB) / (AB + BA)
-```
+![Compartments in real Micro-C data (HFF cells). **Left:** the checkerboard in the
+map lines up with the sign of E1 underneath: red stretches (E1 > 0) are A,
+blue stretches (E1 < 0) are B. **Right:** the saddle plot. Bins are sorted by
+E1 from B (top/left) to A (bottom/right). The red corners are B–B and A–A
+contacts, enriched; the blue corners are A–B contacts, depleted. Compartment
+strength = (AA + BB) / (AB + BA), here from the 7 most extreme groups at each
+end; it only means something when compared between samples computed the same
+way.](../img/hic_compartments_saddle.png){fig-alt="A 100 kb contact map with its E1 track below, and a saddle plot with red B-B and A-A corners and blue A-B corners."}
 
 ## TAD boundaries: insulation
 
