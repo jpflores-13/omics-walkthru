@@ -55,7 +55,7 @@
   *Epigenetics Chromatin*); CUT&Tag (Kaya-Okur et al. 2019, *Nat Commun*); IDR (Li et al. 2011,
   *Ann Appl Stat*); deepTools (Ramírez et al. 2016); ChIPseeker (Yu et al. 2015); HOMER (Heinz
   et al. 2010); DiffBind (Ross-Innes et al. 2012); ENCODE blacklist (Amemiya et al. 2019).
-- **ATAC**: ATAC-seq (Buenrostro et al. 2013, *Nat Methods*); Omni-ATAC (Corces et al. 2017,
+- **ATAC**: ATAC-seq (Buenrostro et al. 2013, *Nat Methods*); Tn5 9 bp target duplication (Goryshin & Reznikoff 1998, *J Biol Chem*); Tn5 dimer structure (Davies et al. 2000, *Science*); Tn5 tagmentation (Adey et al. 2010, *Genome Biol*); Omni-ATAC (Corces et al. 2017,
   *Nat Methods*); TOBIAS (Bentsen et al. 2020); chromVAR (Schep et al. 2017); ataqv (Orchard et al. 2020).
 - **Hi-C**: in situ Hi-C and HiCCUPS (Rao et al. 2014, *Cell*); Juicer (Durand et al. 2016,
   *Cell Syst*); Micro-C (Krietenstein et al. 2020; Hsieh et al. 2020); pairtools (Open2C 2024);

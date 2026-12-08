@@ -43,13 +43,68 @@ A good library shows a big NFR peak, then a ~10 bp periodicity (the DNA helix
 turn), then nucleosome humps: the **nucleosome ladder**
 ([QC](qc.qmd#fragment-size-distribution)).
 
-## Tn5's 9 bp offset
+## How Tn5 cuts: both strands, 9 bp apart {#tn5-cut}
 
-Tn5 binds DNA as a dimer and inserts the two adapters **9 bp apart**, so the
-real cut site is offset from the read ends: **+4 bp** on the + strand and **−5 bp**
-on the − strand. Shifting reads by this (**Tn5 shift**) matters for footprinting
-and base-resolution analysis; for peak calling it hardly matters
-([Alignment](alignment.qmd#tn5-shift)).
+Tn5 works as a **dimer**: two Tn5 proteins, each loaded with an adapter, grab
+the DNA together (Davies *et al.* 2000). Each protein cuts **one strand** and
+joins its adapter to that strand's 5' end. The two cuts sit **9 bp apart**, so
+every insertion is a **staggered double-strand break**: both strands are cut,
+offset by 9 bp (Goryshin & Reznikoff 1998; Adey *et al.* 2010).
+
+```
+before:   5' ────────────ACGTACGTA──────────── 3'
+          3' ────────────TGCATGCAT──────────── 5'
+                         └─ 9 bp ─┘
+
+Tn5 cuts the top strand at the LEFT edge of the 9 bp and the bottom strand at
+the RIGHT edge, and joins an adapter [A] to each new 5' end:
+
+left fragment                       right fragment
+5' ────────────·········            [A]ACGTACGTA──────────── 3'
+3' ────────────TGCATGCAT[A]            ·········──────────── 5'
+               (top strand: 9-nt gap)  (bottom strand: 9-nt gap)
+
+gap-filling (the 72 °C step before PCR) copies across each gap:
+
+5' ────────────ACGTACGTA[A]         [A]ACGTACGTA──────────── 3'
+3' ────────────TGCATGCAT[A]         [A]TGCATGCAT──────────── 5'
+               └ the same 9 bp now ends both fragments ┘
+```
+
+Three consequences:
+
+1. **One fragment needs two insertions**, one at each end. Read 1 starts at one
+   insertion and Read 2 at the other; the fragment length is the distance
+   between two Tn5 events.
+2. **Each read end marks one strand's cut**, which is at one edge of that
+   insertion's 9 bp duplication, not at its centre.
+3. **The Tn5 shift moves both onto the centre.** Shifting + strand reads by
+   **+4 bp** and − strand reads by **−5 bp** puts every read end in the middle
+   of its 9 bp duplication: the true insertion point. Buenrostro *et al.* (2013)
+   introduced this shift in the original ATAC-seq paper.
+
+It matters for footprinting and base-resolution analysis; for peak calling it
+hardly matters ([Alignment](alignment.qmd#tn5-shift)).
+
+::: {.callout-note collapse="true"}
+## References for this section
+
+- Goryshin IY, Reznikoff WS. Tn5 in vitro transposition. *J Biol Chem* 1998;273:7367–7374.
+  [doi:10.1074/jbc.273.13.7367](https://doi.org/10.1074/jbc.273.13.7367)
+  (the 9 bp target-site duplication).
+- Davies DR, Goryshin IY, Reznikoff WS, Rayment I. Three-dimensional structure of
+  the Tn5 synaptic complex transposition intermediate. *Science* 2000;289:77–85.
+  [doi:10.1126/science.289.5476.77](https://doi.org/10.1126/science.289.5476.77)
+  (Tn5 acts as a dimer, one subunit per DNA end).
+- Adey A *et al.* Rapid, low-input, low-bias construction of shotgun fragment
+  libraries by high-density in vitro transposition. *Genome Biol* 2010;11:R119.
+  [doi:10.1186/gb-2010-11-12-r119](https://doi.org/10.1186/gb-2010-11-12-r119)
+  (Tn5 tagmentation for sequencing libraries).
+- Buenrostro JD *et al.* Transposition of native chromatin for fast and sensitive
+  epigenomic profiling of open chromatin, DNA-binding proteins and nucleosome
+  position. *Nat Methods* 2013;10:1213–1218.
+  [doi:10.1038/nmeth.2688](https://doi.org/10.1038/nmeth.2688) (ATAC-seq; the +4/−5 shift).
+:::
 
 ## Mitochondria
 

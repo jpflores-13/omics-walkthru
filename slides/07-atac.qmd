@@ -15,6 +15,15 @@ author: "JP Flores"
 - No antibody, no input
 - **Omni-ATAC** cuts chrM reads from 20–80 % to a few %
 
+
+## How Tn5 cuts {#tn5-cut}
+
+- Tn5 = **dimer**: one adapter per subunit
+- Cuts **both strands**, **9 bp apart** → staggered break
+- Gap-filling copies the 9 bp onto **both** fragments
+- One fragment = **two** insertions (one per end)
+- Read ends sit at the edges → shift **+4 (+ strand) / −5 (− strand)** to the centre
+
 ## The fragment-length fingerprint {#fragments}
 
 | Length | Fragment |
