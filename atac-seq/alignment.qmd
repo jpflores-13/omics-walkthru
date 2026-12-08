@@ -1,6 +1,6 @@
 # Alignment and ATAC-specific filtering {#sec-atac-alignment}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Trim Nextera adapters and align ATAC reads with the right fragment-length limit.

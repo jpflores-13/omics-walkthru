@@ -1,5 +1,15 @@
 # How TT-seq / TTchem-seq processing differs {#sec-tt-seq}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Explain how nascent (TT-seq) RNA differs from steady-state RNA.
+- List which RNA-seq processing steps change for TT-seq, and why.
+- Explain the global-normalisation caveat and when spike-ins are needed.
+
+**Approximate time:** 20 min
+:::
+
 TT-seq libraries look like RNA-seq libraries: stranded, paired-end, Illumina
 reads of RNA fragments. But they measure something different, and that changes
 several steps of the processing. This chapter goes through `RNApipe` step by
@@ -13,10 +23,13 @@ chapter covers the biology in more depth.
 - **RNA-seq** sequences the whole RNA pool. It is dominated by **mature,
   spliced mRNA**, which is the balance of synthesis and decay over hours.
 - **TT-seq / TTchem-seq** feeds cells **4-thiouridine (4sU)** for a short pulse
-  (minutes), then biotinylates and pulls down only the labelled RNA. What you
-  sequence is RNA **made during the pulse**, which is mostly **unspliced
-  precursor**. TTchem-seq is a variant with a different chemistry for
-  the labelling and pull-down; the reads are processed the same way.
+  (minutes), **fragments** the total RNA, then biotinylates and pulls down only
+  the labelled fragments. Fragmenting first is the trick: only the piece made
+  during the pulse is captured, not the older 5' part of the same molecule. What
+  you sequence is RNA **made during the pulse**, which is mostly **unspliced
+  precursor**. TTchem-seq is a variant that fragments the RNA chemically
+  instead of by sonication and uses a more efficient biotinylation; the reads
+  are processed the same way.
 
 The consequence for the data: **reads fall across the whole transcribed
 region, introns included**, and often run past the end of the gene. In RNA-seq
@@ -86,4 +99,12 @@ experimental spike-in module.
 3. Not without a spike-in. A global drop is normalised away, so DESeq2 only
    reports genes that changed **relative to the rest**.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- TT-seq reads cover whole transcribed regions, introns included: intronic reads are signal.
+- So TTpipe drops Salmon and counts gene bodies from STAR alignments, per strand.
+- Library-size normalisation hides global changes; only spike-ins can reveal them.
 :::

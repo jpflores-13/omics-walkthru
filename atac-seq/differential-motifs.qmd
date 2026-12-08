@@ -1,6 +1,6 @@
 # Differential accessibility and motifs {#sec-atac-differential}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Build a consensus peak set and count matrix, and test for differential accessibility with DESeq2.

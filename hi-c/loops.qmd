@@ -1,6 +1,6 @@
 # Calling loops {#sec-hic-loops}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how loop callers find "dots" against their local background.

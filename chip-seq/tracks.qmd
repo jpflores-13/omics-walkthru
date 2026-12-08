@@ -1,6 +1,6 @@
 # Tracks, heatmaps and profiles {#sec-chip-tracks}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Make normalised bigWigs (CPM, RPGC, input-subtracted, log2 ratio) and know when each is right.

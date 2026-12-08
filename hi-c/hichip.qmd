@@ -1,6 +1,6 @@
 # HiChIP and PLAC-seq {#sec-hichip}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how HiChIP differs from Hi-C and why it needs different loop calling.

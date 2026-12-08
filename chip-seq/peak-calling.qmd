@@ -1,6 +1,6 @@
 # Peak calling with MACS {#sec-chip-peaks}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how MACS decides that a region is a peak.

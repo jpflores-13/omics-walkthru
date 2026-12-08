@@ -1,6 +1,6 @@
 # The Hi-C pipeline map and practice setup {#sec-hic-map}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - See the two standard routes from FASTQ to contact maps: Juicer/dietJuicer → `.hic`,

@@ -1,6 +1,6 @@
 # Single-cell ATAC-seq: how it works {#sec-scatac-technology}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how 10x single-cell ATAC (and Multiome) barcode Tn5 fragments by nucleus.

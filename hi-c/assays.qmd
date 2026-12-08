@@ -1,6 +1,6 @@
 # Hi-C, Micro-C and HiChIP: what they measure {#sec-hic-assays}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how proximity ligation turns 3D contacts into read pairs.

@@ -1,6 +1,6 @@
 # From FASTQ to counts: Cell Ranger {#sec-cellranger}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Run `cellranger count` and explain each argument.

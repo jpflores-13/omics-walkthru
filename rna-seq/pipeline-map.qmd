@@ -1,5 +1,14 @@
 # The RNApipe map {#sec-pipeline-map}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Name every RNApipe rule, its input and its output.
+- Find any output in the `output/` folder.
+
+**Approximate time:** 15 min
+:::
+
 Before going through the steps one at a time, here is the whole of bagPipes'
 `RNApipe` at once. It is really **two workflows** run one after the other by
 `RNApipe.sh`:
@@ -118,4 +127,12 @@ needs them has finished (the last one is `multiqc`). Their numbers are
 kept in `QC/{runName}_multiqc_data/` and in the MultiQC report. This saves a lot
 of disk space. If you want to keep them, remove the `temp( )` wrapper around
 those outputs.
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Two branches run from the trimmed reads: Salmon → tximport for numbers, HISAT2 → tracks for looking.
+- FastQC and MultiQC watch the whole run.
+- Some intermediate files are `temp()` and are deleted once they are no longer needed.
 :::

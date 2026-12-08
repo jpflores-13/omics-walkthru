@@ -1,6 +1,6 @@
 # Comparing conditions: pseudobulk differential expression and composition {#sec-sc-differential}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain why cells are not independent replicates.
@@ -51,7 +51,8 @@ pb <- AggregateExpression(seu, assays = "RNA", group.by = c("celltype", "sample"
                           return.seurat = FALSE)$RNA          # genes x (celltype_sample)
 ## one cell type at a time
 ct <- "CD14 Mono"
-cols <- grep(paste0("^", gsub(" ", "-", ct), "_"), colnames(pb), value = TRUE)
+cols <- grep(paste0("^", gsub("[ _]", "[ _-]", ct), "_"), colnames(pb), value = TRUE)
+stopifnot(length(cols) >= 4)                                  # check colnames(pb) if this fails
 m <- round(as.matrix(pb[, cols]))
 info <- data.frame(row.names = cols, sample = sub("^[^_]+_", "", cols))
 info$condition <- factor(ifelse(grepl("^ctrl", info$sample), "ctrl", "treat"), levels = c("ctrl", "treat"))
@@ -61,8 +62,10 @@ dds <- DESeq(dds)
 res <- results(dds, alpha = 0.05); summary(res)
 ```
 
-(`AggregateExpression` replaces spaces in group names with `-`, hence the `gsub`.
-Check `colnames(pb)` to see the exact names.) Requirements: enough cells of the type
+(Recent Seurat versions rename groups when they build the column names, for
+example turning `_` or spaces inside a name into `-`; the pattern above accepts
+either. Run `colnames(pb)` to see the exact names, and keep `_` out of your own
+cell-type and sample labels to avoid surprises.) Requirements: enough cells of the type
 in every sample (say ≥ 10–20), and ≥ 2–3 samples per condition. **muscat** and
 **edgeR** offer the same approach with more options.
 

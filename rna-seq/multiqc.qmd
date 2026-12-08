@@ -4,6 +4,15 @@
 output · **Output:** `QC/{runName}_multiqc_report.html` and
 `QC/{runName}_multiqc_data/`
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Run MultiQC and read the report section by section.
+- Spot the sample that doesn't look like the others.
+
+**Approximate time:** 20 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -115,4 +124,12 @@ Cutadapt, Salmon and Samtools sections should all be there.
    alignment rate (if that's also low: contamination or wrong species;
    if it's high: intronic or intergenic reads, gDNA).
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- MultiQC collects every tool's logs into one page; it computes nothing new.
+- The general statistics table is the fastest way to find an outlier sample.
+- `multiqc_data/` holds the same numbers as tables you can load into R.
 :::

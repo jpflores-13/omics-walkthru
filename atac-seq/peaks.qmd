@@ -1,6 +1,6 @@
 # Calling ATAC peaks {#sec-atac-peaks}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Call ATAC peaks with MACS in cut-site mode and in fragment (BAMPE) mode, and

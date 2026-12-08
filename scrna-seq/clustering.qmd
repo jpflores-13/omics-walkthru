@@ -1,6 +1,6 @@
 # Normalisation, dimensionality reduction and clustering {#sec-sc-clustering}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Run the standard Seurat workflow and explain what every step and argument does.

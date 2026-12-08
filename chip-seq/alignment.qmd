@@ -1,6 +1,6 @@
 # Alignment and filtering {#sec-chip-alignment}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Align ChIP and CUT&Tag reads with BWA or Bowtie2, and know what each option does.

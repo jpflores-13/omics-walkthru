@@ -1,6 +1,6 @@
 # Quality control: did the enrichment work? {#sec-chip-qc}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Compute and interpret library complexity (NRF, PBC1, PBC2), strand

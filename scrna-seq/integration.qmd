@@ -1,6 +1,6 @@
 # Combining samples and removing batch effects {#sec-sc-integration}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Recognise batch effects in single-cell data.

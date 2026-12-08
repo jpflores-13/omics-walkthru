@@ -1,6 +1,6 @@
 # Differential binding {#sec-chip-differential}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Test which peaks change between conditions, using a count table and DESeq2 or DiffBind.

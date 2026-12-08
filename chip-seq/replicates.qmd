@@ -1,6 +1,6 @@
 # Replicates and consensus peaks {#sec-chip-replicates}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Combine replicate peak sets three ways: overlap, IDR, and merge-then-count.

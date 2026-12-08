@@ -1,5 +1,15 @@
 # Aligners, pseudoaligners and counters {#sec-tools-landscape}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Compare the three routes from reads to gene counts.
+- Explain what splice-aware aligners, pseudoaligners and counters each assume.
+- Translate a strandedness setting between tools.
+
+**Approximate time:** 30 min
+:::
+
 bagPipes makes particular choices: Trim Galore, Salmon, HISAT2, deepTools.
 Papers and other pipelines (nf-core/rnaseq, ENCODE, your collaborators')
 make different ones. This chapter is a map of the common tools for each
@@ -65,7 +75,7 @@ sometimes called *pseudoaligners*, *quasi-mappers* or *lightweight mappers*.
 
 | Tool | Method | Notes |
 |---|---|---|
-| **Salmon** | *Selective alignment*: k-mer matching, then a quick alignment score check | What bagPipes uses. Models GC and sequence bias; can use **decoys** (the genome) to avoid assigning intronic/intergenic reads to transcripts |
+| **Salmon** | *Selective alignment*: k-mer matching, then a quick alignment score check | What bagPipes uses. Can correct GC and sequence bias (optional flags); can use **decoys** (the genome) to avoid assigning intronic/intergenic reads to transcripts |
 | **kallisto** | *Pseudoalignment* on a de Bruijn graph of the transcriptome | Very fast, very low memory. Also the base of single-cell tools (`kallisto bus`) |
 | RSEM | EM on real alignments to the transcriptome | Older, slower; used by ENCODE and TCGA |
 
@@ -88,7 +98,7 @@ belongs to, using the GTF.
 
 | Tool | Notes |
 |---|---|
-| **featureCounts** (Subread / Rsubread) | Very fast. Counts read pairs on exons, summed per gene. By default **drops multi-mappers and reads overlapping two genes** |
+| **featureCounts** (Subread / Rsubread) | Very fast. Counts reads on exons, summed per gene (add `-p --countReadPairs` to count pairs). By default **drops multi-mappers and reads overlapping two genes** |
 | **HTSeq-count** | The original; slower. Similar rules ("union" mode by default) |
 | STAR `--quantMode GeneCounts` | Same idea, done during alignment; writes three columns (unstranded, sense, antisense) |
 
@@ -174,4 +184,13 @@ p-values.
 4. For genome coordinates: BAMs and bigWig tracks to look at in IGV, and
    alignment QC. Salmon doesn't produce these.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Align + count, pseudoalign + summarise, and hybrids all end in a count matrix for DESeq2/edgeR/limma.
+- RNA-seq needs a splice-aware aligner (STAR, HISAT2); Bowtie2/BWA are for DNA.
+- Pseudoaligners assume every RNA is in the annotation, so total RNA maps lower.
+- Every tool names strandedness differently; for dUTP it is `ISR`, `-s 2`, `reverse`, `RF`.
 :::

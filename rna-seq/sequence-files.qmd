@@ -1,5 +1,15 @@
 # Sequence files: FASTQ and FASTA {#sec-sequence-files}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Read a FASTQ record line by line, including the header and quality string.
+- Convert a Phred score to an error probability.
+- Explain how FASTA references, genome builds and chromosome naming styles differ.
+
+**Approximate time:** 35 min
+:::
+
 Two plain-text formats hold DNA sequence: **FASTQ** (your reads, with a
 quality score for every base) and **FASTA** (reference sequences, without
 qualities). This chapter opens each one and goes through it line by line.
@@ -72,9 +82,9 @@ $$
 To save space, Q is stored as the character whose ASCII code is Q + 33
 ("Phred+33", used by every modern instrument):
 
-| Character | `!` | `+` | `5` | `?` | `:` | `F` | `I` |
-|---|---|---|---|---|---|---|---|
-| Q | 0 | 10 | 20 | 30 | 25 | 37 | 40 |
+| Character | `!` | `+` | `,` | `5` | `:` | `?` | `F` | `I` |
+|---|---|---|---|---|---|---|---|---|
+| Q | 0 | 10 | 11 | 20 | 25 | 30 | 37 | 40 |
 
 NovaSeq and NextSeq 2000 **bin** qualities into just a few values, which is
 why their quality lines are mostly `F` with a few `:` and `,` (Q 37, 25, 11).
@@ -217,4 +227,13 @@ sequence starts. IGV and many tools need it next to the FASTA.
    spliced transcript sequences. HISAT2 asks "where in the genome?" and has to
    handle introns itself ([Alignment](alignment.qmd)).
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- FASTQ = 4 lines per read; R1 and R2 files must stay in the same order.
+- Q30 means a 1-in-1,000 chance the base is wrong.
+- Genome FASTA (for aligners) and transcriptome FASTA (for Salmon) are different files.
+- Never mix builds (hg19/hg38) or naming styles (`chr1`/`1`).
 :::

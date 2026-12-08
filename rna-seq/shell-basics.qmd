@@ -1,5 +1,16 @@
 # The shell and plain-text files {#sec-shell}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Navigate the file tree with absolute and relative paths.
+- Tell plain-text from binary files and look inside gzip files without unpacking them.
+- Redirect stdout and stderr, and join commands with pipes.
+- Use head, less, grep, cut, sort, uniq and awk on tab-separated tables.
+
+**Approximate time:** 45 min
+:::
+
 Almost every file in this book is a **plain-text file**, and almost every tool is
 run from the **shell**, the program that reads the commands you type. This chapter
 covers the ideas the rest of the book takes for granted: paths, plain text
@@ -79,14 +90,17 @@ screen but they're different characters, and tools that expect tabs will
 break on spaces. To see the tabs:
 
 ```bash
-cat -A RNAsamplesheet.txt | head -2   # tabs show as ^I, line ends as $
+cat -et RNAsamplesheet.txt | head -2   # tabs show as ^I, line ends as $
 ```
+
+(`cat -et` works on both Linux and macOS. Other tutorials often use `cat -A`,
+which does the same thing but only exists on Linux.)
 
 ::: {.callout-warning}
 ## Excel and Windows line endings
 
-Saving a samplesheet from Excel can add Windows line endings (`^M$` in `cat -A`)
-or turn `00h` into a date. Check with `cat -A` after you edit a table in Excel.
+Saving a samplesheet from Excel can add Windows line endings (`^M$` in `cat -et`)
+or turn `00h` into a date. Check with `cat -et` after you edit a table in Excel.
 :::
 
 ## Compression and gzip
@@ -143,6 +157,9 @@ md5sum sample_R1_001.fastq.gz
 # 3b5d5c3712955042212316173ccf37be  sample_R1_001.fastq.gz
 md5sum -c md5sums.txt     # check every file listed in a checksum file
 ```
+
+On a Mac the command is `md5 -r` (same output layout as `md5sum`), unless
+you have installed GNU coreutils.
 
 ## Standard output, standard error and redirection
 
@@ -255,7 +272,16 @@ outputs (`$(basename {input.R1} .fastq.gz)` also strips the ending).
    from the pipe any more. `gunzip` decompresses the whole file to disk first.
 3. The number of lines whose first column contains `ENST`: the number of
    transcripts in the file.
-4. Whether the columns are separated by tabs (`cat -A` shows `^I`), and whether
+4. Whether the columns are separated by tabs (`cat -et` shows `^I`), and whether
    the header has stray spaces or Windows line endings (`^M`).
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Paths are absolute (from `/`) or relative (from where you are); bagPipes uses relative paths, so `cd` first.
+- Tools read `.gz` directly: use `zcat`, `zless` and `gzip -t` instead of decompressing.
+- Results go to stdout, messages to stderr; many tools put their summary in stderr (`.err`).
+- Tables are tab-separated; check with `cat -et` after editing in Excel.
 :::

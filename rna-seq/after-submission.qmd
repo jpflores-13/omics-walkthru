@@ -1,5 +1,16 @@
 # What happens after you submit your libraries {#sec-after-submission}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Describe what is in an RNA-seq library fragment (adapters, indexes, insert).
+- Explain paired-end reads, read length and depth.
+- Say what demultiplexing does and what files the core sends back.
+- Predict which strand Read 1 aligns to in a dUTP stranded library.
+
+**Approximate time:** 20 min
+:::
+
 You have made RNA-seq libraries, checked them on a TapeStation or
 Bioanalyzer, quantified them, and handed them to the sequencing core. A few
 days later you get an email with a folder of `.fastq.gz` files. This chapter
@@ -119,4 +130,13 @@ type for you and report it ([Salmon](salmon.qmd)).
 3. The **−** strand. Read 1 is antisense to the RNA, and the RNA came from
    the + strand.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Each fragment is adapter + index + insert + adapter; only the insert is your RNA.
+- Paired-end sequencing reads the insert from both ends (R1 and R2); inserts shorter than the read length run into adapter.
+- Demultiplexing splits reads into per-sample files by index, so the sample sheet must be right.
+- In dUTP libraries Read 1 is antisense to the RNA. Ask the core for kit, read length, read counts and MD5s.
 :::

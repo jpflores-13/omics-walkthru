@@ -1,5 +1,14 @@
 # Your practice setup {#sec-practice-setup}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Create the course environments and download the practice reads and references.
+- Load the shortcut variables (`env.sh`) that every Try-it box uses.
+
+**Approximate time:** 30 min
+:::
+
 Every hands-on box in this book uses the same small dataset and the same
 folder layout, so the commands work as written on any computer. This chapter
 sets it up once. It takes about 10 minutes plus the reference build.
@@ -135,4 +144,12 @@ variables.
 On some Macs `zcat file.gz` complains (it expects `.Z` files). Use
 `gzip -dc file.gz` or `zcat < file.gz`, which work everywhere. This book uses
 `zcat`; swap in `gzip -dc` if you hit that error.
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Everything lives under one practice folder (`$WALK`).
+- `source $WALK/env.sh` and `conda activate ...` at the start of every session.
+- The `chr22` references are small and fast; `full` gives realistic mapping rates.
 :::

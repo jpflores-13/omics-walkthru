@@ -2,7 +2,7 @@
 ## Create with:   conda env create -f envs/rnaseq-r.yml
 ## Or, in an R you already have:
 ##   install.packages("BiocManager")
-##   BiocManager::install(c("DESeq2", "tximport", "tximeta", "rtracklayer", "GenomicFeatures", "apeglm"))
+##   BiocManager::install(c("DESeq2", "tximport", "tximeta", "rtracklayer", "GenomicFeatures", "txdbmaker", "apeglm"))
 name: rnaseq-r
 channels:
   - conda-forge
@@ -14,4 +14,5 @@ dependencies:
   - bioconductor-tximeta
   - bioconductor-rtracklayer
   - bioconductor-genomicfeatures
+  - bioconductor-txdbmaker
   - bioconductor-apeglm

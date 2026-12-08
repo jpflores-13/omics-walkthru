@@ -3,6 +3,16 @@
 **Rule:** `quant` · **Tool:** Salmon 1.10.3 · **Input:** trimmed R1 and R2 ·
 **Output:** `quant/{sample}/quant.sf` plus a folder of logs and metadata
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Explain how Salmon assigns reads to transcripts without full alignment.
+- Read `quant.sf` and say when to use TPM and when to use counts.
+- Check the mapping rate and detected library type.
+
+**Approximate time:** 40 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -42,8 +52,11 @@ base-by-base alignment of every read to the genome.
    much of each transcript there is, so that all reads are explained as well as
    possible. A read compatible with isoforms A and B might be counted as 0.7
    to A and 0.3 to B.
-4. **Correct for biases**, such as transcript length and fragment-length
-   distribution, and report the abundances.
+4. **Account for length.** A fragment can start in more places on a long
+   transcript than a short one, so Salmon works out an *effective length* for
+   each transcript from the fragment-length distribution, and reports the
+   abundances. (Extra corrections for sequence and GC bias exist,
+   `--seqBias` and `--gcBias`, but bagPipes does not turn them on.)
 
 ```{mermaid}
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
@@ -177,4 +190,12 @@ percent: most reads come from other chromosomes. With `full` references, expect
 3. Reads that fit several transcripts are split between them in proportion to
    their estimated abundance.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Salmon maps reads to compatible transcripts and shares ambiguous reads with an EM model.
+- TPM compares genes within a sample; DESeq2 needs counts, never TPM.
+- A poly-A human/mouse library maps at 70–90 %; dUTP libraries are detected as `ISR`.
 :::

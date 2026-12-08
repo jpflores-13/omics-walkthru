@@ -1,6 +1,6 @@
 # The ChIP / CUT&Tag pipeline map and practice setup {#sec-chip-map}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Follow a read from FASTQ to peaks, tracks and a count table.

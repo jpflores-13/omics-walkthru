@@ -7,7 +7,7 @@ failed, then read `output/logs/{rule}_{sample}.err` and the job's SLURM log.
 
 | Message | Likely cause | Fix |
 |---|---|---|
-| `KeyError: 'Read1'` (or another column) | Samplesheet isn't tab-separated, or the header is misspelled | `cat -A RNAsamplesheet.txt \| head -2`: columns must be separated by `^I` |
+| `KeyError: 'Read1'` (or another column) | Samplesheet isn't tab-separated, or the header is misspelled | `cat -et RNAsamplesheet.txt \| head -2`: columns must be separated by `^I` |
 | `KeyError: 'salmon'` / `'hisat2'` / `'gtf'` | Reference lines still commented out in `RNAconfig.yaml` | Uncomment one block ([Running](../rna-seq/running-rnapipe.qmd#choose-the-reference)) |
 | `Directory cannot be locked` | A previous run was killed | `./unlock.sh rna`, then rerun |
 | `MissingInputException` | A FASTQ path is wrong | Check `Sequencing_Directory` ends in `/` or that `Read1`/`Read2` names are exact (`ls` them) |

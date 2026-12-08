@@ -1,6 +1,6 @@
 # ChIP-seq, CUT&RUN and CUT&Tag: what they measure {#sec-chip-assays}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how ChIP-seq, CUT&RUN and CUT&Tag find where a protein sits on DNA.

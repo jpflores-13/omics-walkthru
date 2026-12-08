@@ -1,6 +1,6 @@
 # scATAC quality control with Signac {#sec-scatac-qc}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Build a Signac object from the peak matrix, fragments and metadata.

@@ -4,6 +4,16 @@
 samtools 1.22 · **Input:** trimmed R1 and R2 · **Output:**
 `align/{sample}_sorted.bam`, `.bam.bai`, `_stats.txt`
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Explain how HISAT2 aligns spliced reads.
+- Read every piece of the bagPipes `align` pipe.
+- Find the alignment rate and judge whether it is good.
+
+**Approximate time:** 40 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -175,4 +185,12 @@ Outputs are in `output/align/`. HISAT2's summary is in the SLURM log, not in
    intron retention, or contaminating genomic DNA (then you'd also see reads
    between genes, on both strands).
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Alignments give genome coordinates: BAMs and tracks to look at, plus QC Salmon can't do.
+- bagPipes pipes HISAT2 into samtools so no SAM file is written.
+- HISAT2's summary is in the SLURM log, not `output/logs/`; expect > 85–90 % aligned for poly-A libraries.
 :::

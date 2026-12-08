@@ -1,6 +1,6 @@
 # Running bagPipes ATACpipe {#sec-atacpipe}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Run ATACpipe and find its outputs.

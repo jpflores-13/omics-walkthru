@@ -65,7 +65,7 @@ conda. Check everyone can `ssh` in and read `/proj/phanstiel_lab` beforehand.
 | Forgetting `source $WALK/env.sh` / `conda activate` in a new terminal | Put both on the board at the start of every session |
 | Running heavy commands on a cluster login node | Show `srun --pty` (interactive job) early, in session 1 |
 | Apple Silicon conda errors | `CONDA_SUBDIR=osx-64` ([Where to run](rna-seq/computing.qmd#getting-the-software-conda)) |
-| Tabs vs spaces in the samplesheet | Open it with `cat -A` so tabs show as `^I` |
+| Tabs vs spaces in the samplesheet | Open it with `cat -et` so tabs show as `^I` |
 | Thinking TPM and counts are interchangeable | Draw a long and a short gene with the same number of reads |
 | Strand-specific tracks look "backwards" | Go over the dUTP explanation in [Signal tracks](rna-seq/signal-tracks.qmd#which-strand-is-which) |
 | Snakemake lock after a cancelled job | `./unlock.sh rna`, covered in [Running the pipeline](rna-seq/running-rnapipe.qmd) |

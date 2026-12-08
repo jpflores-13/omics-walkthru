@@ -1,6 +1,6 @@
 # Normalisation, LSI and clustering {#sec-signac-lsi}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain TF-IDF and LSI and why scATAC uses them instead of log-normalisation and PCA.

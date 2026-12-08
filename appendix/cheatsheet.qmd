@@ -27,7 +27,7 @@ less -S file          # page, no wrap (q quits, / searches)
 head -n 20 file; tail -n 20 file; wc -l file
 cut -f1,3 file; sort -k2,2n file; uniq -c; grep -w word file
 awk '$5 > 100' file; column -t file
-cat -A file           # show tabs (^I) and line ends ($, ^M$)
+cat -et file           # show tabs (^I) and line ends ($, ^M$)
 md5sum file; md5sum -c checksums.md5
 ```
 

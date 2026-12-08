@@ -1,5 +1,15 @@
 # Genes and coordinates: GTF, BED, bedGraph and bigWig {#sec-annotation-files}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Convert between 1-based (GTF, SAM) and 0-based (BED) coordinates.
+- Read the nine GTF columns and the gene → transcript → exon hierarchy.
+- Describe BED, bedGraph and bigWig and when each is used.
+
+**Approximate time:** 40 min
+:::
+
 A FASTA file says *what* the genome is. The files in this chapter say *where*
 things are: genes, exons, or how many reads pile up at each position. All of
 them describe **intervals**: a chromosome, a start and an end.
@@ -114,8 +124,8 @@ awk 'BEGIN{OFS="\t"} $3 == "gene" {
 ```
 
 In R, `rtracklayer::import("file.gtf")` reads a GTF into a `GRanges`
-object, and `GenomicFeatures::makeTxDbFromGFF()` (what bagPipes'
-`txImporter.R` uses) builds a transcript database from it.
+object, and `txdbmaker::makeTxDbFromGFF()` (in older Bioconductor, `GenomicFeatures::`; that is what bagPipes'
+`txImporter.R` calls) builds a transcript database from it.
 
 ## BED: simple intervals
 
@@ -235,4 +245,12 @@ makes metagene plots and comparisons from them.
    `rtracklayer`/`pyBigWig`.
 4. A transcript with four exons.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- BED start = GTF start − 1; the end is the same.
+- Pipelines work with versioned gene IDs (ENSG...) and add gene names at the end.
+- BED holds intervals; bedGraph adds a value; bigWig is the indexed binary form browsers load.
 :::

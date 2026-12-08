@@ -1,6 +1,6 @@
 # The ATAC pipeline map, files and practice setup {#sec-atac-map}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Follow ATAC reads from FASTQ to peaks, tracks, counts and motifs.

@@ -1,6 +1,6 @@
 # Quality control: cells, empty droplets, ambient RNA, doublets {#sec-sc-qc}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Compute per-cell QC metrics (UMIs, genes, % mitochondrial) and choose thresholds.

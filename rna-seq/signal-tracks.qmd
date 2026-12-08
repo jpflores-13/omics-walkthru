@@ -5,6 +5,16 @@
 `signal/unstranded/{sample}.bw`, and if `stranded: True`,
 `signal/stranded/{sample}_fwd.bw` and `_rev.bw`
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Make unstranded and stranded bigWig tracks with bamCoverage.
+- Check which strand each track shows.
+- Explain why bagPipes tracks are not depth-normalised.
+
+**Approximate time:** 30 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -141,4 +151,12 @@ stranded?
    strongly expressed antisense partner, so the answer is obvious.
 3. Add `--binSize 10` to the `bamCoverage` commands (bigger files, finer detail).
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- A bigWig is one value per bin (50 bp by default), fast to load in IGV.
+- bagPipes tracks are raw counts: deeper samples look taller.
+- `--filterRNAstrand` assumes dUTP; check with GAPDH (+ strand) in IGV.
 :::

@@ -1,6 +1,6 @@
 # From FASTQ to fragments: Cell Ranger ATAC {#sec-cellranger-atac}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Run `cellranger-atac count` (and know `cellranger-arc` for Multiome).

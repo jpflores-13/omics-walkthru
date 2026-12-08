@@ -33,7 +33,7 @@ author: "JP Flores"
 filtered_feature_bc_matrix/
   barcodes.tsv.gz   features.tsv.gz   matrix.mtx.gz
 33538 1222 2498225        # genes, cells, non-zeros
-33509 1 60                # gene 33509 (MT-CYB), cell 1, 60 UMIs
+33509 1 60                # gene 33509, cell 1, 60 UMIs
 ```
 
 Keep **raw** too (ambient RNA). BAM tags: `CB`, `UB`, `GN`.

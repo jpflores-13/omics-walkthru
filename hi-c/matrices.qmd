@@ -1,6 +1,6 @@
 # Contact matrices: binning, normalisation, viewing {#sec-hic-matrices}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain bins and resolution, and choose a resolution for your depth.

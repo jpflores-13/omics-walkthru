@@ -166,7 +166,7 @@ ls   -l   -h   ~/omics-walkthru-practice
 |---|---|
 | FASTQ, FASTA, GTF, BED, SAM, samplesheet | BAM, bigWig, RDS |
 
-Tables are **tab-separated**. Check tabs: `cat -A file | head` (tabs = `^I`).
+Tables are **tab-separated**. Check tabs: `cat -et file | head` (tabs = `^I`).
 
 ## gzip {#gzip}
 

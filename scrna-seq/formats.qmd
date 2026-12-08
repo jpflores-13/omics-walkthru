@@ -1,6 +1,6 @@
 # The files of a single-cell RNA-seq analysis {#sec-sc-formats}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Open a feature-barcode matrix (MTX + barcodes + features) and read it by hand.
@@ -118,7 +118,7 @@ Save Seurat objects with `saveRDS(obj, "x.rds")` (or `qs::qsave` for speed).
 ::: {.callout-note collapse="true" appearance="simple"}
 ## Answers
 
-1. Feature (gene) number 33,509 in `features.tsv` (MT-CYB, a mitochondrial gene) has 60 UMIs
+1. Feature (gene) number 33,509 in `features.tsv` (look it up with `sed -n 33509p` on the unzipped file) has 60 UMIs
    in barcode number 1 of `barcodes.tsv`.
 2. For ambient-RNA estimation (empty droplets show the "soup") and to re-check cell
    calling.

@@ -1,6 +1,6 @@
 # ATAC-seq: what it measures {#sec-atac-assay}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how Tn5 transposition reads out chromatin accessibility.

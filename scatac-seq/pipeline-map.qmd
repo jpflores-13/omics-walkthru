@@ -1,6 +1,6 @@
 # The scATAC pipeline map and practice setup {#sec-scatac-map}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Follow scATAC data from FASTQ to clusters, peaks, gene activities and motifs.

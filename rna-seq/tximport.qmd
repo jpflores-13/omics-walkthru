@@ -6,6 +6,16 @@
 `quant/{runName}_tximport.rds` · **Also covered:** tximeta, the newer
 alternative ([below](#tximeta))
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Summarise Salmon transcript estimates to genes with tximport.
+- Describe what is inside a tximport object and a tximeta SummarizedExperiment.
+- Make transcript IDs match between the Salmon index and the GTF.
+
+**Approximate time:** 40 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -62,6 +72,15 @@ txi <- tximport(files, type = "salmon", tx2gene = tx2gene)
 saveRDS(txi, file = "output/quant/{runName}_tximport.rds")
 ```
 
+::: {.callout-note}
+## `makeTxDbFromGFF()` has moved
+
+Since Bioconductor 3.19, `makeTxDbFromGFF()` lives in the **txdbmaker**
+package. Older scripts (including bagPipes' `txImporter.R`) load it from
+GenomicFeatures, which now gives a deprecation message or an error. In your own
+code, use `library(txdbmaker)`.
+:::
+
 ## What's inside the object
 
 `txi` is a list of three matrices (genes in rows, samples in columns) plus
@@ -114,7 +133,7 @@ usually empty, so type the paths instead of `Sys.getenv(...)`:
 
 ```r
 library(tximport)
-library(GenomicFeatures)
+library(txdbmaker)          # makeTxDbFromGFF() (GenomicFeatures on old Bioconductor)
 
 walk    <- Sys.getenv("WALK")           # or e.g. "~/omics-walkthru-practice"
 samples <- c("N61311_untrt", "N61311_dex", "N052611_untrt", "N052611_dex")
@@ -254,4 +273,13 @@ shows both routes.
 3. The checksum of the transcript sequences that Salmon stored in the index and
    copied into each sample's `aux_info/meta_info.json`.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- tximport sums transcripts to genes and keeps a per-sample length matrix for DESeq2.
+- Name the columns yourself: bagPipes' current script leaves them `NA`.
+- Build the Salmon index with `--gencode` so IDs match the GTF.
+- tximeta does the same summing and records which transcriptome release was used.
 :::

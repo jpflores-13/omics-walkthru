@@ -1,5 +1,15 @@
 # Running the whole pipeline (bagPipes RNApipe) {#sec-running}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Write a samplesheet and edit the config for your own data.
+- Dry-run, launch and watch RNApipe on a cluster.
+- Find out why a job failed and decide what to keep.
+
+**Approximate time:** 60 min
+:::
+
 The step chapters ran each tool by hand. A **pipeline** runs all of them, for
 every sample, in the right order, on a cluster. This chapter walks through one
 run of [bagPipes](https://github.com/PhanstielLab/bagPipes) `RNApipe` on the
@@ -72,7 +82,7 @@ in the download guide).
 
 ```bash
 column -t -s $'\t' RNAsamplesheet.txt | less -S     # view it lined up
-cat -A RNAsamplesheet.txt | head -2                  # check for tabs (^I) and no ^M
+cat -et RNAsamplesheet.txt | head -2                  # check for tabs (^I) and no ^M
 ```
 
 ::: {.callout-warning}
@@ -217,4 +227,13 @@ Run the practice data end to end. Then answer from the outputs alone:
 6. Compare the pipeline's `quant.sf` for `airway_ASM_N61311_untrt` with yours
    from the [Salmon Try it](salmon.qmd#try-it). Are the numbers the same? Why
    or why not?
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- The samplesheet is tab-separated; check it with `cat -et` before launching.
+- Always dry-run (`-n`) first.
+- When a run fails, find `Error in rule` in the manager log, then read that rule's `.err` log in `output/logs/`.
+- Copy results off scratch, together with the config, the samplesheet and the bagPipes commit.
 :::

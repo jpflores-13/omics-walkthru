@@ -1,6 +1,6 @@
 # ATAC quality control {#sec-atac-qc}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Read a fragment-size distribution and spot over/under-tagmentation.

@@ -1,6 +1,6 @@
 # Single-cell and single-nucleus RNA-seq: how it works {#sec-sc-technology}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain how droplets, **cell barcodes** and **UMIs** let one library hold thousands of cells.

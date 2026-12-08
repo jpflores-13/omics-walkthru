@@ -1,6 +1,6 @@
 # Comparing conditions: differential loops, TADs and compartments {#sec-hic-differential}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Compare 3D structure between conditions at each scale: P(s), compartments, boundaries, loops.

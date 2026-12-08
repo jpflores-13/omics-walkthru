@@ -1,6 +1,6 @@
 # Genome folding with cooltools: P(s), compartments, TADs, pileups {#sec-cooltools}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Compute and read a contact-decay curve P(s).

@@ -1,6 +1,6 @@
 # Marker genes and cell-type annotation {#sec-sc-annotation}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Find cluster marker genes with `FindAllMarkers`, and know its arguments.

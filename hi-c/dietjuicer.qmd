@@ -1,6 +1,6 @@
 # Processing Hi-C with dietJuicer {#sec-dietjuicer}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Follow every rule of dietJuicer's Core workflow and know what it produces.

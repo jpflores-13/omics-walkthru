@@ -1,6 +1,6 @@
 # Running bagPipes ChIPpipe {#sec-chippipe}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Fill in ChIPpipe's samplesheet and config, run it, and find each output.

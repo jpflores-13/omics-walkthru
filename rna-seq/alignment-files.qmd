@@ -1,5 +1,15 @@
 # Alignment files: SAM, BAM and CRAM {#sec-alignment-files}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Read the header and the 11 required columns of a SAM/BAM line.
+- Decode FLAG values and CIGAR strings.
+- Use samtools to view, count, filter, index and summarise a BAM.
+
+**Approximate time:** 45 min
+:::
+
 An aligner takes each read and writes down **where in the genome it fits and
 how**. The result is a **SAM** file (Sequence Alignment/Map), or its
 compressed form, **BAM**. It's the biggest and richest file the pipeline
@@ -225,4 +235,13 @@ strand* to see strandedness.
 4. A lot of mitochondrial RNA. That's common in some cell types, but very high
    values can indicate stressed or dying cells, or a cytoplasm-heavy prep.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- BAM is compressed SAM; it needs a `.bai` index next to it to jump to regions.
+- FLAG packs yes/no facts (paired, reverse, read 1/2, secondary); decode with `samtools flags`.
+- `N` in the CIGAR is an intron: the signature of spliced RNA-seq reads.
+- `samtools flagstat` and `idxstats` are the first QC look at any BAM.
 :::

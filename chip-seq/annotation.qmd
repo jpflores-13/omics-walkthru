@@ -1,6 +1,6 @@
 # Annotating peaks and finding motifs {#sec-chip-annotation}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Assign peaks to genes and genomic features with ChIPseeker or HOMER.

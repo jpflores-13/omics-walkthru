@@ -1,6 +1,6 @@
 # The files of a scATAC analysis {#sec-scatac-formats}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Read a `fragments.tsv.gz` file and query it by region with tabix.

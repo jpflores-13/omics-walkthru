@@ -1,5 +1,15 @@
 # Snakemake in plain language {#sec-snakemake}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Read a Snakemake rule: input, output, command.
+- Explain how Snakemake works backwards from the final files.
+- Know what Snakemake leaves behind and how it runs on a cluster.
+
+**Approximate time:** 30 min
+:::
+
 You could run every command in the previous chapters by hand, one sample at a
 time. With 24 samples and 8 steps that's 192 commands, and if one fails you
 have to remember which. **Snakemake** is a workflow manager: you describe
@@ -144,4 +154,12 @@ alive for the whole run, and many **worker** jobs (`fastqc`, `trim`, `quant`,
 2. No. Only columns with a single value across all rows go into the run name.
 3. `3.5.4`, the `deeptoolsVers` value in `RNAconfig.yaml`.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Each rule says how to make one kind of file from another.
+- Snakemake only runs what is missing or out of date.
+- One samplesheet row = one pair of FASTQs = one unique sample name.
 :::

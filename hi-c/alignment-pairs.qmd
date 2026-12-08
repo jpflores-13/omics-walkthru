@@ -1,6 +1,6 @@
 # Aligning Hi-C reads and making pairs {#sec-hic-pairs}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain why Hi-C reads are aligned as **single** reads, and what a chimeric read is.

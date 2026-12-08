@@ -1,6 +1,6 @@
 # Peaks per cluster, gene activity and coverage plots {#sec-scatac-peaks-genes}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Call peaks per cluster with MACS from the fragments file.

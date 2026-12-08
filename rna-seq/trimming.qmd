@@ -4,6 +4,16 @@
 **Input:** raw R1 and R2 FASTQ · **Output:** `{sample}_R1_trimmed.fastq.gz`,
 `{sample}_R2_trimmed.fastq.gz`, and a trimming report per read
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Explain why adapter and low-quality bases are removed.
+- Read each default Trim Galore uses in bagPipes.
+- Read a trimming report.
+
+**Approximate time:** 25 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -130,4 +140,12 @@ done
 3. Adapter bases don't exist in the genome or transcriptome. Left in, they
    lower alignment and mapping rates and can cause reads to be misplaced.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Trimming removes adapter read-through and low-quality 3' ends.
+- `--paired` keeps R1 and R2 in step: pairs are kept or dropped together.
+- Expect 10–40 % of reads with adapter and well under 5 % of pairs removed.
 :::

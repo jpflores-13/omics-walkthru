@@ -1,5 +1,15 @@
 # Into R: a first look with DESeq2 {#sec-into-r}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Load gene counts into DESeq2 from tximport or tximeta.
+- Check samples with a PCA before testing.
+- Run a differential expression test and read the results table.
+
+**Approximate time:** 60 min
+:::
+
 The processing ends with gene-level counts: the `tximport` object, from a
 pipeline or from your own Salmon runs. This chapter picks them up in R and
 takes the first steps of a differential expression analysis with **DESeq2**.
@@ -34,7 +44,7 @@ or any R ≥ 4.3 / RStudio with:
 
 ```r
 install.packages("BiocManager")
-BiocManager::install(c("DESeq2", "tximport", "tximeta", "GenomicFeatures", "rtracklayer", "apeglm"))
+BiocManager::install(c("DESeq2", "tximport", "tximeta", "GenomicFeatures", "txdbmaker", "rtracklayer", "apeglm"))
 ```
 
 Start R from a terminal where you ran `source $WALK/env.sh`, so
@@ -66,7 +76,7 @@ are reported as `dex` relative to `untrt`.
 
 ```r
 library(tximport)
-library(GenomicFeatures)
+library(txdbmaker)          # makeTxDbFromGFF()
 
 files <- file.path(walk, "work", "quant", samples, "quant.sf")
 names(files) <- samples
@@ -162,8 +172,9 @@ head(out[, c("gene_name", "log2FoldChange", "padj")], 20)
 ```
 
 With the full airway dataset, well-known dexamethasone-responsive genes such as
-*FKBP5*, *TSC22D3* and *PER1* go up strongly. With the practice subset, check
-whether any of them appear (they're not on chr22).
+*FKBP5*, *TSC22D3* and *PER1* go up strongly. None of them is on chr22, so
+with the `chr22` references they won't be in your table; with the `full`
+references, check whether the practice subset already finds them.
 
 ## Where to go next
 
@@ -190,4 +201,13 @@ whether any of them appear (they're not on chr22).
    Accounting for donor removes donor-to-donor differences from the noise,
    so the treatment effect is easier to detect.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Sample table rows must be in the same order as the count columns.
+- Look (PCA) before you test; donor or batch often dominates.
+- Use `padj`, not `pvalue`; a big fold change with high `padj` is not a result.
+- The practice data teach the steps; real conclusions need the full dataset.
 :::

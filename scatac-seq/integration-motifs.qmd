@@ -1,6 +1,6 @@
 # Annotation from scRNA-seq, motifs and differential accessibility {#sec-scatac-integration-motifs}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Annotate scATAC cells by transferring labels from an scRNA-seq reference.

@@ -1,6 +1,6 @@
 # Hi-C quality control {#sec-hic-qc}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Read every line of Juicer's `inter_30.txt` and pairtools' stats.

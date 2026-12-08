@@ -5,6 +5,15 @@
 `mergeAlign/{mergeName}_sorted.bam`, `mergeSignal/unstranded/{mergeName}.bw`,
 `mergeSignal/stranded/{mergeName}_fwd.bw`, `_rev.bw`
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Explain what the merge rules combine and how bagPipes groups samples.
+- Know which merged files to use and which not to.
+
+**Approximate time:** 15 min
+:::
+
 ::: {.callout-note appearance="minimal" icon="false"}
 **You are here** (blue box):
 
@@ -98,4 +107,11 @@ group with more total reads looks taller.
    estimate how noisy each gene is. With one "sample" per group there's no
    valid test.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- Merged BAMs and tracks combine replicates for viewing.
+- Never use merged files for statistics: DESeq2 needs each replicate separately.
 :::

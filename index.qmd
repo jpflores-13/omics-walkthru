@@ -16,14 +16,69 @@ computing cluster, and the steps follow the lab's pipelines
 [dietJuicer](https://github.com/PhanstielLab/dietJuicer) for Hi-C), while the ideas
 apply to any pipeline.
 
-| Module | What it covers | Lab pipeline |
-|---|---|---|
-| [RNA-seq](rna-seq/after-submission.qmd) | FASTQ → Salmon/HISAT2 → counts, tracks, DESeq2; plus how TT-seq differs | bagPipes RNApipe |
-| [ChIP-seq, CUT&RUN, CUT&Tag](chip-seq/assays.qmd) | Alignment, ChIP QC, MACS and SEACR peaks, IDR, tracks, motifs, differential binding | bagPipes ChIPpipe |
-| [ATAC-seq](atac-seq/assay.qmd) | Tn5, chrM and Tn5-shift filtering, ATAC QC, peaks, footprints, differential accessibility | bagPipes ATACpipe |
-| [Hi-C, Micro-C, HiChIP](hi-c/assays.qmd) | Chimeric alignment, pairs, `.hic`/`.mcool`, QC, compartments, TADs, loops, differential | dietJuicer, MicroCPipe |
-| [Single-cell RNA-seq](scrna-seq/technology.qmd) | Cell Ranger, QC, Seurat clustering, integration, annotation, pseudobulk | Cell Ranger + Seurat |
-| [Single-cell ATAC-seq](scatac-seq/technology.qmd) | Cell Ranger ATAC, Signac QC, LSI, peaks per cluster, label transfer, motifs | Cell Ranger ATAC + Signac |
+:::: {.grid .module-grid}
+
+::: {.g-col-12 .g-col-md-6 .g-col-xl-4 .module-card}
+<span class="module-num">Module 1</span>
+
+### [RNA-seq](rna-seq/after-submission.qmd)
+
+FASTQ → Salmon/HISAT2 → counts, tracks, DESeq2; plus how TT-seq differs
+
+<span class="module-pipe">bagPipes RNApipe</span>
+:::
+
+::: {.g-col-12 .g-col-md-6 .g-col-xl-4 .module-card}
+<span class="module-num">Module 2</span>
+
+### [ChIP-seq, CUT&RUN, CUT&Tag](chip-seq/assays.qmd)
+
+Alignment, ChIP QC, MACS and SEACR peaks, IDR, tracks, motifs, differential binding
+
+<span class="module-pipe">bagPipes ChIPpipe</span>
+:::
+
+::: {.g-col-12 .g-col-md-6 .g-col-xl-4 .module-card}
+<span class="module-num">Module 3</span>
+
+### [ATAC-seq](atac-seq/assay.qmd)
+
+Tn5, chrM and Tn5-shift filtering, ATAC QC, peaks, footprints, differential accessibility
+
+<span class="module-pipe">bagPipes ATACpipe</span>
+:::
+
+::: {.g-col-12 .g-col-md-6 .g-col-xl-4 .module-card}
+<span class="module-num">Module 4</span>
+
+### [Hi-C, Micro-C, HiChIP](hi-c/assays.qmd)
+
+Chimeric alignment, pairs, `.hic`/`.mcool`, QC, compartments, TADs, loops, differential
+
+<span class="module-pipe">dietJuicer, MicroCPipe</span>
+:::
+
+::: {.g-col-12 .g-col-md-6 .g-col-xl-4 .module-card}
+<span class="module-num">Module 5</span>
+
+### [Single-cell RNA-seq](scrna-seq/technology.qmd)
+
+Cell Ranger, QC, Seurat clustering, integration, annotation, pseudobulk
+
+<span class="module-pipe">Cell Ranger + Seurat</span>
+:::
+
+::: {.g-col-12 .g-col-md-6 .g-col-xl-4 .module-card}
+<span class="module-num">Module 6</span>
+
+### [Single-cell ATAC-seq](scatac-seq/technology.qmd)
+
+Cell Ranger ATAC, Signac QC, LSI, peaks per cluster, label transfer, motifs
+
+<span class="module-pipe">Cell Ranger ATAC + Signac</span>
+:::
+
+::::
 
 The Foundations chapters (shell, file formats, computing) are shared by all modules:
 start there if the command line is new to you.
@@ -136,6 +191,21 @@ explains how to get any public dataset.
 Folded boxes with this title give local shortcuts (prebuilt references, cluster
 paths). Everyone else can skip them.
 :::
+
+## What every chapter looks like
+
+Every step chapter has the same parts, in the same order, so you always know
+where to look:
+
+| Part | What it's for |
+|---|---|
+| **Learning objectives** and **Approximate time** | What you'll be able to do, and how long to budget (for a group session, add ~50 %) |
+| **You are here** | Where the step sits in the module's pipeline map |
+| The problem, the command, its options | Why the step exists and what every argument does |
+| **Try it** | Run it yourself on the practice data |
+| **What to look out for** | The mistakes and warning signs people actually hit |
+| **Check your understanding** | Short questions; the answers are folded underneath |
+| **Key points** | The takeaways, to review before the next session (in the ChIP, ATAC, Hi-C and single-cell modules, the closing **Red flags** checklist plays this role for the whole module) |
 
 ## Conventions
 

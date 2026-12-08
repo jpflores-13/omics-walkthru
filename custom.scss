@@ -28,3 +28,60 @@ table {
 
 .slides-button p { margin: 0.25rem 0 1.25rem 0; }
 .slides-deck-list .btn { margin: 0.2rem 0.4rem 0.2rem 0; }
+
+/* ---- Teaching structure ---------------------------------------------- */
+
+/* Learning objectives: tinted panel at the top of each chapter */
+.callout.objectives {
+  background: rgba($primary, 0.06);
+  border: 1px solid rgba($primary, 0.25);
+  border-left: 5px solid $primary;
+}
+.callout.objectives .callout-title-container,
+.callout.objectives h2 { color: darken($primary, 8%); }
+.callout.objectives ul { margin-bottom: 0.4rem; }
+.callout.objectives p:last-child strong { color: darken($primary, 10%); }
+
+/* Key points: closing summary */
+.callout.key-points {
+  background: #f1f8f2;
+  border: 1px solid #b9dcc0;
+  border-left: 5px solid #2e8b57;
+}
+.callout.key-points .callout-title-container,
+.callout.key-points h2 { color: #22704a; }
+.callout.key-points ul { margin-bottom: 0.2rem; }
+
+/* Section headings: a quiet rule so long chapters are easy to scan */
+main h2:not(.callout h2):not(.quarto-appendix-heading) {
+  border-bottom: 1px solid #e3e8ee;
+  padding-bottom: 0.3rem;
+  margin-top: 2.2rem;
+}
+
+/* Code and tables */
+pre.sourceCode { border-radius: 4px; }
+main table thead th { background: #f4f6f8; }
+
+/* Module cards on the home page */
+.module-grid { margin: 1.25rem 0 1.5rem 0; }
+.module-card {
+  border: 1px solid #dfe5ec;
+  border-top: 4px solid $primary;
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem 0.8rem 1.1rem;
+  background: #fff;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.module-card:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08); transform: translateY(-2px); }
+.module-card h3 { margin: 0.2rem 0 0.45rem 0; font-size: 1.15rem; border: none; }
+.module-card h3 a { text-decoration: none; }
+.module-card p { font-size: 0.9rem; margin-bottom: 0.55rem; }
+.module-num {
+  font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #6c7a89; font-weight: 600;
+}
+.module-pipe {
+  display: inline-block; font-size: 0.75rem; padding: 0.1rem 0.5rem;
+  border-radius: 999px; background: rgba($primary, 0.1); color: darken($primary, 10%);
+}

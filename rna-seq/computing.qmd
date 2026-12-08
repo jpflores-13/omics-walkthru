@@ -1,5 +1,15 @@
 # Where to run the analysis {#sec-computing}
 
+::: {.callout-note .objectives appearance="simple"}
+## Learning objectives
+
+- Decide whether a job fits on a laptop or needs a cluster.
+- Install the course software with conda.
+- Submit, watch and cancel jobs with SLURM.
+
+**Approximate time:** 25 min
+:::
+
 Sequencing data are big, and the tools in this book run from the command line.
 You can follow everything here on **your own laptop**, a **lab
 workstation**, or a **shared computing cluster**. This chapter explains the
@@ -185,4 +195,12 @@ names (`qsub`, `bsub`, `qstat`).
    because scratch is purged.
 3. WSL, then Miniforge inside it.
 :::
+:::
+
+::: {.callout-tip .key-points icon="false"}
+## Key points
+
+- A laptop is fine for the practice data; real datasets need a cluster.
+- conda installs tools into named environments without admin rights.
+- On a cluster, the login node is for light work; real work runs as SLURM jobs (`sbatch`, `squeue`, `scancel`).
 :::

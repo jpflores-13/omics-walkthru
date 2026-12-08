@@ -1,6 +1,6 @@
 # CUT&RUN and CUT&Tag: what's different {#sec-cuttag}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Explain why CUT&RUN/Tag data need different handling from ChIP-seq.

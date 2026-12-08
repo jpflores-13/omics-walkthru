@@ -1,6 +1,6 @@
 # Tracks, nucleosomes and footprints {#sec-atac-footprinting}
 
-::: {.callout-note appearance="simple"}
+::: {.callout-note .objectives appearance="simple"}
 ## Learning objectives
 
 - Make ATAC tracks from all fragments, nucleosome-free fragments, or cut sites.
@@ -105,7 +105,7 @@ plotProfile -m atac_tss.gz -o atac_tss.png --perGroup --samplesLabel all NFR
 
 - **Footprints without bias correction**: Tn5 sequence bias alone produces
   footprint-like shapes.
-- **Shifting twice** (alignmentSieve then TOBIAS): cut sites 9 bp off.
+- **Shifting twice** (alignmentSieve then TOBIAS): every cut site ends up a further 4–5 bp off, which blurs footprints.
 - **Low depth**: per-site footprints are noise below tens of millions of reads;
   report aggregate footprints only.
 - **TFs with short residence times** (e.g. many nuclear receptors) leave weak or no
